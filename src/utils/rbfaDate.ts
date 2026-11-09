@@ -36,6 +36,15 @@ export function parseRbfaStartTime(value: unknown): number | null {
   return readRbfaDate(value)?.instant ?? null
 }
 
+// No timezone is inferred for historical strings. A full day of margin covers
+// civil UTC offsets: once even that upper bound is past, the fixture is past
+// regardless of its unconfirmed timezone. Recent values stay unresolved.
+export function isRbfaStartTimeDefinitelyPast(value: unknown, now: number): boolean {
+  const parsed = readRbfaDate(value)
+  if (!parsed) return false
+  return (parsed.instant ?? parsed.wallDate.getTime() + 24 * 60 * 60 * 1_000) <= now
+}
+
 export function formatRbfaKickoff(value: unknown): { date: string; time: string; warning?: string } | null {
   const parsed = readRbfaDate(value)
   if (!parsed) return null

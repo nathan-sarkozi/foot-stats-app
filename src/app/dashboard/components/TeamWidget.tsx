@@ -10,6 +10,13 @@ interface TeamWidgetProps {
   variant?: 'default' | 'stade'
 }
 
+function cacheNotice(data: TeamRbfaData): string | null {
+  return data.cacheFreshness === 'stale'
+    ? 'Informations non actualisées : le dernier cache RBFA date de plus de quatre jours.'
+    : data.cacheFreshness === 'unknown'
+      ? 'Date d’actualisation du cache RBFA indisponible.' : null
+}
+
 export default async function TeamWidget({ teamId, isDashboard = false, variant = 'default' }: TeamWidgetProps) {
   if (!teamId && !isDashboard) return null
 
@@ -45,6 +52,7 @@ export default async function TeamWidget({ teamId, isDashboard = false, variant 
   const kickoff = formatRbfaKickoff(nextMatchData?.startTime)
   const matchDate = kickoff?.date ?? 'Date à déterminer'
   const matchTime = kickoff?.time ?? '--:--'
+  const notice = cacheNotice(rbfaData)
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
@@ -55,7 +63,7 @@ export default async function TeamWidget({ teamId, isDashboard = false, variant 
         
         <div className="relative z-10">
           <div className="flex justify-between items-center mb-6">
-            <span className="bg-indigo-500/30 border border-indigo-400/30 px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest text-indigo-100">Matchday</span>
+            <span className="bg-indigo-500/30 border border-indigo-400/30 px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest text-indigo-100">{upcoming.status === 'unresolved' ? 'Rencontre annoncée' : 'Matchday'}</span>
             <span className="text-xs font-semibold text-indigo-200 line-clamp-1 max-w-37.5 text-right">
               {nextMatchData?.series?.name || "Compétition"}
             </span>
@@ -92,7 +100,7 @@ export default async function TeamWidget({ teamId, isDashboard = false, variant 
           <div className="mt-8 relative z-10 bg-black/20 rounded-2xl p-4 backdrop-blur-sm border border-white/5 flex items-center justify-center flex-col">
             <span className="text-sm font-bold text-indigo-100 capitalize">{matchDate}</span>
             <span className="text-2xl font-black tracking-tight">{matchTime}</span>
-            {kickoff?.warning && <span className="mt-1 text-xs text-indigo-100" role="status">{kickoff.warning}</span>}
+            {upcoming.status === 'unresolved' && <span className="mt-1 text-xs text-indigo-100" role="status">{kickoff?.warning ?? 'Horaire non renseigné.'} Statut futur non confirmé.</span>}
           </div>
         )}
       </div>
@@ -156,6 +164,7 @@ export default async function TeamWidget({ teamId, isDashboard = false, variant 
         )}
         
         <div className="mt-3 pt-3 border-t border-slate-50 text-center">
+          {notice && <p className="mb-2 text-xs text-slate-500" role="status">{notice}</p>}
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Source : RBFA Datalake</span>
         </div>
       </div>
@@ -181,6 +190,7 @@ function StadeTeamWidget({ teamId, data, isDashboard = false }: { teamId?: strin
   const fixtureMessage = upcoming.status === 'none' ? 'Aucun match planifié.'
     : upcoming.status === 'stale' ? 'La rencontre en cache est passée. En attente d’une actualisation.'
       : 'Prochain match temporairement indisponible.'
+  const notice = cacheNotice(data)
 
   return <div className={s.teamGrid}>
     <section className={`${s.panel} ${s.fixturePanel}`} aria-label="Rencontre RBFA">
@@ -192,10 +202,10 @@ function StadeTeamWidget({ teamId, data, isDashboard = false }: { teamId?: strin
           <strong>{team.name}</strong>
         </div>)}<span className={s.fixtureVs} aria-hidden="true">VS</span></div>
         <div className={s.kickoff}><span>{kickoff?.date ?? 'Date à déterminer'}</span><strong>{kickoff?.time ?? '—'}</strong>
-          {unresolved && <p className={s.warning} role="status">{kickoff?.warning} Statut futur non confirmé.</p>}
-          {!kickoff && <p className={s.muted}>Horaire non renseigné.</p>}
+          {unresolved && <p className={s.warning} role="status">{kickoff?.warning ?? 'Horaire non renseigné.'} Statut futur non confirmé.</p>}
         </div>
       </> : <p className={s.rbfaState} role="status">{fixtureMessage}</p>}
+      {notice && <p className={s.warning} role="status">{notice}</p>}
       <span className={s.cacheNote}>Informations issues du cache · Source : RBFA Datalake</span>
     </section>
     <section className={`${s.panel} ${s.rankingsPanel}`} aria-labelledby="dashboard-ranking-title">

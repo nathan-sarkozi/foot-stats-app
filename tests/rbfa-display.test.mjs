@@ -52,7 +52,7 @@ const contracts = loadModule('src/utils/rbfa-contracts.ts', { './rbfaDate': rbfa
 
 function cache(options = {}) {
   const calls = { queries: [], logs: [], clients: 0 }
-  const row = options.row === undefined ? { upcoming_match: upcomingMatch(), rankings: rankings() } : options.row
+  const row = options.row === undefined ? { upcoming_match: upcomingMatch(), rankings: rankings(), updated_at: '2026-10-19T08:00:00Z' } : options.row
   const client = {
     from(table) {
       const query = { table }
@@ -88,7 +88,7 @@ function cache(options = {}) {
       return AbortSignal.timeout(1)
     } } } : {}),
   })
-  return { service, calls, row, read: teamId => service.getTeamRbfaData(teamId ?? '368465', now) }
+  return { service, calls, row, read: teamId => service.getTeamRbfaData(teamId ?? '368465', options.now ?? now) }
 }
 
 async function widget(data, props = { teamId: '368465', isDashboard: true }) {
@@ -152,6 +152,7 @@ test('historical date handling never depends on the execution host timezone', ()
       raw: date.formatRbfaKickoff('2026-07-25T14:30:00'),
       ambiguous: date.parseRbfaStartTime('2026-10-25T02:30:00'),
       nonexistent: date.parseRbfaStartTime('2026-03-29T02:30:00'),
+      old: date.isRbfaStartTimeDefinitelyPast('2026-10-01T02:30:00', ${now}),
       absolute: date.parseRbfaStartTime('2026-10-25T02:30:00+01:00')
     }));`
   const results = ['UTC', 'Europe/Brussels', 'America/New_York'].map(TZ =>
@@ -163,6 +164,7 @@ test('historical date handling never depends on the execution host timezone', ()
   assert.equal(results[0].raw.time, '14:30')
   assert.equal(results[0].ambiguous, null)
   assert.equal(results[0].nonexistent, null)
+  assert.equal(results[0].old, true)
   assert.equal(results[0].absolute, Date.parse('2026-10-25T01:30:00Z'))
 })
 
@@ -196,7 +198,7 @@ test('cache reads combine both fields with a deadline and no write operation', a
   assert.equal(harness.calls.queries.length, 1)
   const query = harness.calls.queries[0]
   assert.equal(query.table, 'rbfa_cache')
-  assert.equal(query.select, 'upcoming_match, rankings')
+  assert.equal(query.select, 'upcoming_match, rankings, updated_at')
   assert.deepEqual(query.filter, ['team_id', '368465'])
   assert.equal(query.single, 'maybeSingle')
   assert.ok(query.signal instanceof AbortSignal)
@@ -227,16 +229,15 @@ test('past or already started matches are hidden without deleting or changing ca
 
 test('a valid fixture with unknown kickoff keeps the existing date-to-be-determined state', async () => {
   const data = await cache({ row: { upcoming_match: upcomingMatch({ startTime: null }), rankings: null } }).read()
-  assert.equal(data.upcoming.status, 'scheduled')
+  assert.equal(data.upcoming.status, 'unresolved')
   const html = (await widget(data)).html
   assert.match(html, /Synthetic home|Synthetic away/)
   assert.match(html, /Date à déterminer/)
   assert.match(html, /--:--/)
 })
 
-test('historical cache dates remain visible with a timezone warning and no cache mutation', async () => {
-  for (const startTime of ['2026-10-18T14:30:00', '2026-10-25T14:30:00',
-    '2026-03-29T02:30:00', '2026-10-25T02:30:00']) {
+test('recent or future historical dates stay unresolved with a timezone warning and no cache mutation', async () => {
+  for (const startTime of ['2026-10-18T14:30:00', '2026-10-25T14:30:00', '2026-10-25T02:30:00']) {
     const harness = cache({ row: { upcoming_match: upcomingMatch({ startTime }), rankings: rankings() } })
     const before = JSON.stringify(harness.row)
     const data = await harness.read()
@@ -249,6 +250,90 @@ test('historical cache dates remain visible with a timezone warning and no cache
     assert.match(html, /role="status"/)
     assert.doesNotMatch(html, /Date à déterminer|Prochain match temporairement indisponible/)
   }
+})
+
+test('old offset-free cached fixtures cannot remain advertised during a prolonged outage', async () => {
+  for (const startTime of ['2026-10-18T12:00:00', '2026-03-29T02:30:00', '2026-10-10T14:30:00']) {
+    const harness = cache({ row: { upcoming_match: upcomingMatch({ startTime }), rankings: rankings(), updated_at: '2026-10-10T08:00:00Z' } })
+    const before = JSON.stringify(harness.row)
+    const data = await harness.read()
+    assert.equal(data.upcoming.status, 'stale')
+    assert.equal(data.upcoming.match, null)
+    assert.equal(data.cacheFreshness, 'stale')
+    assert.equal(JSON.stringify(harness.row), before)
+    for (const variant of ['default', 'stade']) {
+      const html = (await widget(data, { teamId: '368465', isDashboard: true, variant })).html
+      assert.doesNotMatch(html, /Synthetic home|Synthetic away|Aucun match planifié/)
+      assert.match(html, /non actualisées/)
+      assert.match(html, /Synthetic team/)
+    }
+  }
+})
+
+test('a still-future match survives an expired cache with a visible freshness warning in both variants', async () => {
+  const harness = cache({ row: { upcoming_match: upcomingMatch(), rankings: rankings(), updated_at: '2026-10-10T08:00:00Z' } })
+  const data = await harness.read()
+  assert.equal(data.upcoming.status, 'scheduled')
+  assert.equal(data.cacheFreshness, 'stale')
+  for (const variant of ['default', 'stade']) {
+    const html = (await widget(data, { teamId: '368465', isDashboard: true, variant })).html
+    assert.match(html, /Synthetic home/)
+    assert.match(html, /Informations non actualisées/)
+  }
+})
+
+test('cache age boundaries, invalid timestamps and explicitly empty snapshots stay distinct', async () => {
+  for (const [updated_at, expected] of [
+    ['2026-10-15T12:00:00Z', 'fresh'], ['2026-10-15T11:59:59Z', 'stale'],
+    [null, 'unknown'], ['not-a-date', 'unknown'], ['2026-10-19T08:00:00', 'unknown'],
+    ['2026-10-20T08:00:00Z', 'unknown'],
+  ]) {
+    const data = await cache({ row: { upcoming_match: null, rankings: rankings(), updated_at } }).read()
+    assert.equal(data.cacheFreshness, expected)
+    assert.equal(data.upcoming.status, 'none')
+    const html = (await widget(data, { teamId: '368465', isDashboard: true, variant: 'stade' })).html
+    assert.match(html, /Aucun match planifié/)
+    if (expected === 'stale') assert.match(html, /non actualisées/)
+    if (expected === 'unknown') assert.match(html, /Date d’actualisation.*indisponible/)
+    if (expected === 'fresh') assert.doesNotMatch(html, /non actualisées|Date d’actualisation/)
+  }
+})
+
+test('offset-free past detection uses a conservative bound, not a guessed server or Belgian timezone', () => {
+  const value = '2026-10-18T12:00:00'
+  assert.equal(rbfaDate.parseRbfaStartTime(value), null)
+  assert.equal(rbfaDate.isRbfaStartTimeDefinitelyPast(value, now - 1), false)
+  assert.equal(rbfaDate.isRbfaStartTimeDefinitelyPast(value, now), true)
+  assert.equal(rbfaDate.isRbfaStartTimeDefinitelyPast('invalid', now), false)
+  assert.equal(rbfaDate.isRbfaStartTimeDefinitelyPast(null, now), false)
+  for (const value of ['2026-03-29T02:30:00', '2026-10-25T02:30:00']) {
+    const wall = Date.parse(`${value}Z`)
+    assert.equal(rbfaDate.isRbfaStartTimeDefinitelyPast(value, wall), false)
+    assert.equal(rbfaDate.isRbfaStartTimeDefinitelyPast(value, wall + 86_400_000), true)
+  }
+})
+
+test('the November incident keeps rankings while hiding an old fixture, then displays a refreshed but timezone-unconfirmed fixture', async () => {
+  const incidentNow = Date.parse('2026-11-09T12:00:00Z')
+  const row = { upcoming_match: upcomingMatch({ startTime: '2026-10-25T14:30:00' }), rankings: rankings(), updated_at: '2026-10-29T08:00:00Z' }
+  const harness = cache({ row, now: incidentNow })
+  const snapshot = JSON.stringify(row)
+  const expired = await harness.read()
+  assert.equal(expired.upcoming.status, 'stale')
+  assert.equal(expired.cacheFreshness, 'stale')
+  assert.equal(JSON.stringify(row), snapshot, 'read-time expiry does not touch storage')
+  // Model only a subsequent validated sync, never an HTTP error replacement.
+  row.upcoming_match = upcomingMatch({ startTime: '2026-11-14T16:00:00', status: 'planned' })
+  row.updated_at = '2026-11-09T12:00:00Z'
+  const refreshed = await harness.read()
+  assert.equal(refreshed.upcoming.status, 'unresolved')
+  assert.equal(refreshed.cacheFreshness, 'fresh')
+  assert.deepEqual(refreshed.rankings, expired.rankings)
+  const html = (await widget(refreshed, { teamId: '368465', isDashboard: true, variant: 'stade' })).html
+  assert.match(html, /16:00/)
+  assert.match(html, /Fuseau horaire à confirmer/)
+  assert.match(html, /Statut futur non confirmé/)
+  assert.doesNotMatch(html, /PROCHAIN MATCH|non actualisées/)
 })
 
 test('malformed upcoming JSON does not crash the widget or conceal valid rankings', async () => {

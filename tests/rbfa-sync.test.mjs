@@ -165,6 +165,7 @@ test('HTTP 200 GraphQL errors, partial responses and malformed bodies never repl
     ['partial match', () => Response.json({ data: { upcomingMatch: { homeTeam: { name: 'Synthetic' } } } }), 'INVALID_RESPONSE'],
     ['invalid JSON', () => new Response('INVALID_PRIVATE_PROVIDER_BODY'), 'INVALID_JSON'],
     ['HTTP failure', () => new Response(KEY, { status: 503 }), 'HTTP_ERROR'],
+    ['HTTP 500 exhausted provider retries', () => new Response('Request failed after automatic retries', { status: 500 }), 'HTTP_ERROR'],
   ]
   for (const [name, response, reason] of failures) {
     await t.test(name, async () => {
@@ -175,10 +176,30 @@ test('HTTP 200 GraphQL errors, partial responses and malformed bodies never repl
       assert.equal(result.results[0].reason, reason)
       assert.equal(result.results[0].cache, 'preserved')
       assert.equal(f.calls.writes.length, 0)
+      assert.equal(f.calls.requests.length, 2, 'no application retry or fallback on failure')
       assert.equal(f.snapshot(), before)
       assert.doesNotMatch(JSON.stringify(result), /SYNTHETIC_API_KEY|PRIVATE_PROVIDER_BODY/)
     })
   }
+})
+
+test('a provider outage preserves the exact cache and a later successful execution refreshes both fields', async () => {
+  let outage = true
+  const f = fixture({ respond: () => outage ? new Response('Request failed after automatic retries', { status: 500 }) : undefined })
+  const before = f.snapshot()
+  const failed = await f.run()
+  assert.equal(failed.summary.failed, 2)
+  assert.equal(f.calls.requests.length, 4)
+  assert.equal(f.calls.writes.length, 0)
+  assert.equal(f.snapshot(), before)
+  outage = false
+  const recovered = await f.run()
+  assert.equal(recovered.success, true)
+  assert.equal(recovered.summary.writesSucceeded, 2)
+  assert.equal(f.calls.requests.length, 8)
+  assert.ok(f.calls.maximumActive <= 2)
+  assert.deepEqual(f.cache.get('101').rankings, rankings())
+  assert.equal(f.cache.get('101').updated_at, new Date(NOW).toISOString())
 })
 
 test('a failed ranking response also preserves both old fields, even when no upcoming match is confirmed', async () => {
@@ -270,6 +291,24 @@ test('the timeout includes reading a slow JSON response body', async () => {
   const result = await f.run({ jobMs: 1000, requestMs: 10, databaseMs: 250 })
   assert.equal(result.results[0].reason, 'REQUEST_TIMEOUT')
   assert.equal(f.calls.writes.length, 0)
+})
+
+test('the local deadline preserves the cache even when the provider continues processing after cancellation', async () => {
+  const pending = []
+  const f = fixture({ ids: ['101'], respond: () => new Promise(resolve => pending.push(resolve)) })
+  const before = f.snapshot()
+  try {
+    const result = await f.run({ jobMs: 1000, requestMs: 10, databaseMs: 250 })
+    assert.equal(result.results[0].reason, 'REQUEST_TIMEOUT')
+    assert.equal(result.results[0].cache, 'preserved')
+    assert.equal(f.calls.requests.length, 2)
+    assert.equal(f.calls.writes.length, 0)
+    assert.ok(f.calls.requests.every(request => request.signal.aborted))
+    assert.equal(f.snapshot(), before)
+    assert.equal(pending.length, 2, 'client cancellation does not acknowledge provider cancellation')
+  } finally {
+    for (const resolve of pending) resolve(Response.json(envelope('GetUpcomingMatch')))
+  }
 })
 
 test('database source/cache read failures abort without API calls or mutations', async () => {
