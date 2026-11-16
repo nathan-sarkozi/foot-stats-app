@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { getTeamRbfaData, type TeamRbfaData } from '@/services/rbfa'
 import { formatRbfaKickoff } from '@/utils/rbfaDate'
+import type { Rankings } from '@/utils/rbfa-contracts'
 import s from '../stade.module.css'
 
 interface TeamWidgetProps {
@@ -15,6 +16,14 @@ function cacheNotice(data: TeamRbfaData): string | null {
     ? 'Informations non actualisées : le dernier cache RBFA date de plus de quatre jours.'
     : data.cacheFreshness === 'unknown'
       ? 'Date d’actualisation du cache RBFA indisponible.' : null
+}
+
+function RankingContext({ rankings }: { rankings: Rankings | null }) {
+  if (!rankings) return null
+  return <div>
+    <p className={s.cacheNote}>{rankings.series?.name ?? 'Compétition du classement non identifiée.'}</p>
+    {rankings.series && rankings.requestedSeries && rankings.series.id !== rankings.requestedSeries.id && <p className={s.warning} role="status">Classement historique. {rankings.requestedSeries.name} : classement indisponible.</p>}
+  </div>
 }
 
 export default async function TeamWidget({ teamId, isDashboard = false, variant = 'default' }: TeamWidgetProps) {
@@ -111,6 +120,7 @@ export default async function TeamWidget({ teamId, isDashboard = false, variant 
           <h3 className="text-lg font-bold text-slate-900 tracking-tight">Classement Général</h3>
         </div>
 
+        <RankingContext rankings={rankingData} />
         {!rankingData || !rankingData.teams ? (
           <div className="flex-1 flex items-center justify-center text-slate-400 font-medium">
             Classement non disponible actuellement.
@@ -210,6 +220,7 @@ function StadeTeamWidget({ teamId, data, isDashboard = false }: { teamId?: strin
     </section>
     <section className={`${s.panel} ${s.rankingsPanel}`} aria-labelledby="dashboard-ranking-title">
       <div className={s.panelTitle}><div><span className={s.eyebrow}>LE COLLECTIF, MATCH APRÈS MATCH</span><h3 id="dashboard-ranking-title">Classement général</h3></div>{ownTeam && <span className={s.rankNumber}>{ownTeam.position ?? '—'}<small>POSITION</small></span>}</div>
+      <RankingContext rankings={rankings} />
       {ownTeam && <div className={s.teamSummary}><strong>{ownTeam.name}</strong><span><b>{ownTeam.points ?? '—'}</b> points · <b>{ownTeam.matchesPlayed ?? '—'}</b> matchs joués</span></div>}
       {rankings ? <details className={s.rankingDetails}>
         <summary>Voir le classement complet <span>{rankings.teams.length} équipes <span aria-hidden="true">⌄</span></span></summary>

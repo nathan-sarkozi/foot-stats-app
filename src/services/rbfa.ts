@@ -12,8 +12,8 @@ export interface TeamRbfaData {
   cacheFreshness: 'fresh' | 'stale' | 'unknown'
 }
 
-// Monday/Thursday cron: four days is the longest normal interval. This is a
-// freshness indication, never permission to delete or overwrite a snapshot.
+// Four days remains the existing freshness threshold for manually refreshed data.
+// This indication never permits deleting or overwriting a snapshot.
 export const RBFA_CACHE_MAX_AGE_MS = 4 * 24 * 60 * 60 * 1_000
 
 function cacheFreshness(value: unknown, now: number): TeamRbfaData['cacheFreshness'] {

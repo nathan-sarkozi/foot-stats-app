@@ -22,7 +22,11 @@ export const UpcomingMatchSchema = z.looseObject({
   series: z.looseObject({ name: z.string().nullable().optional() }).nullable().optional(),
 })
 
+const rankingSeriesSchema = z.object({ id: nonEmptyString, name: nonEmptyString })
+
 export const RankingsSchema = z.looseObject({
+  series: rankingSeriesSchema.optional(),
+  requestedSeries: rankingSeriesSchema.optional(),
   teams: z.array(z.looseObject({
     teamId,
     name: nonEmptyString,

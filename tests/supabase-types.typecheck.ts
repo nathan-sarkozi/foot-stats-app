@@ -4,7 +4,6 @@ import type { QueryData, SupabaseClient } from '@supabase/supabase-js'
 import type { createClient as browserFactory } from '../src/utils/supabase/client'
 import type { createClient as serverFactory } from '../src/utils/supabase/server'
 import type { updateSession } from '../src/utils/supabase/proxy'
-import type { GET as rbfaCron } from '../src/app/api/cron/rbfa/route'
 import type { Database, Json, Tables, TablesInsert, TablesUpdate } from '../src/types/supabase'
 import type { MatchStatRecord } from '../src/utils/playerStats'
 import type { CareerEntry } from '../src/app/dashboard/career/career-form'
@@ -131,5 +130,4 @@ export type SupabaseTypeAssertions = [
   Assert<Equal<Database['public']['Tables']['statistics']['Relationships'][0]['referencedColumns'], ['id', 'player_id']>>,
   Assert<Equal<Database['public']['Tables']['statistics']['Relationships'][0]['isOneToOne'], true>>,
   Assert<Awaited<ReturnType<typeof updateSession>> extends Response ? true : false>,
-  Assert<Awaited<ReturnType<typeof rbfaCron>> extends Response ? true : false>,
 ]

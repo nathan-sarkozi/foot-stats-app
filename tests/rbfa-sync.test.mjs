@@ -1,356 +1,211 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { test } from 'node:test'
-import vm from 'node:vm'
-import ts from 'typescript'
-import * as rbfaDate from '../src/utils/rbfaDate.ts'
+import { isDeepStrictEqual } from 'node:util'
+import { mkdtempSync, writeFileSync, chmodSync, rmSync, symlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { EventEmitter } from 'node:events'
+import { prepareRefresh, runRefresh, TEAMS, PROJECT_REF, OPERATIONS, selectRankings, validateSnapshot, boundedJson } from '../scripts/lib/rbfa-refresh-core.mjs'
+import { createManagementStore, atomicUpdateSql, SNAPSHOT_SQL } from '../scripts/lib/rbfa-management.mjs'
+import { readConfiguration, main, hiddenToken } from '../scripts/rbfa-refresh.mjs'
+import { NOW, match, table, snapshot, rankingResponse } from './fixtures/rbfa-manual.mjs'
 
-const require = createRequire(import.meta.url)
-function load(path, mocks) {
-  const compiled = ts.transpileModule(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'), {
-    fileName: path, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText
-  const loaded = { exports: {} }
-  new vm.Script(compiled, { filename: path }).runInContext(vm.createContext({
-    module: loaded, exports: loaded.exports, AbortSignal, AbortController,
-    URL, URLSearchParams, setTimeout, clearTimeout,
-    fetch() { assert.fail('Live network access is forbidden in RBFA tests') },
-    require(name) {
-      if (name in mocks) return mocks[name]
-      if (name === 'zod') return require(name)
-      throw new Error(`Unexpected sync dependency: ${name}`)
-    },
-  }))
-  return loaded.exports
-}
-const contracts = load('src/utils/rbfa-contracts.ts', { './rbfaDate': rbfaDate })
-const { synchronizeRbfa, RbfaSyncError, RBFA_SYNC_LIMITS } = load('src/services/rbfa-sync.ts', {
-  '@/utils/rbfa-contracts': contracts, '@/utils/rbfaDate': rbfaDate,
-})
-const NOW = Date.parse('2026-10-19T12:00:00Z')
-const KEY = 'SYNTHETIC_API_KEY_NOT_A_REAL_SECRET'
-const match = () => ({
-  id: 'synthetic-upcoming', startTime: '2026-11-01T15:00:00+01:00',
-  homeTeam: { name: 'Synthetic home', logo: null },
-  awayTeam: { name: 'Synthetic away', logo: null }, series: { name: 'Synthetic league' },
-  additional: { retained: true },
-})
-const rankings = () => ({
-  teams: [{ teamId: '101', name: 'Synthetic home', logo: null,
-    position: 1, points: 5, matchesPlayed: 3, goalDifference: -1 }], extra: 'retained',
-})
-const envelope = (operation, upcoming = match(), table = rankings()) => operation === 'GetUpcomingMatch'
-  ? { data: { upcomingMatch: upcoming } }
-  : { data: { teamSeriesAndRankings: { rankings: [{ rankings: [table] }] } } }
-const initialRow = (id, values = {}) => ({
-  team_id: id, upcoming_match: { ...match(), id: `old-${id}` }, rankings: rankings(),
-  updated_at: '2026-10-18T12:00:00Z', ...values,
-})
-const plain = value => JSON.parse(JSON.stringify(value))
-
-function fixture(options = {}) {
-  const calls = { requests: [], writes: [], reads: [], active: 0, maximumActive: 0 }
-  const cache = new Map((options.cache ?? [initialRow('101'), initialRow('102'), initialRow('999')])
-    .map(row => [row.team_id, structuredClone(row)]))
-  const store = {
-    async loadTeamIds(signal) {
-      calls.reads.push({ source: 'profiles', signal })
-      if (options.source) return options.source(signal)
-      return options.ids ?? ['101', '102']
-    },
-    async loadCache(ids, signal) {
-      calls.reads.push({ source: 'rbfa_cache', ids: [...ids], signal })
-      if (options.cacheRead) return options.cacheRead(signal)
-      return ids.map(id => cache.get(id)).filter(Boolean).map(row => structuredClone(row))
-    },
-    async upsert(row, signal) {
-      calls.writes.push({ row, signal })
-      if (options.write) await options.write(row, signal)
-      if (!signal.aborted) cache.set(row.team_id, structuredClone(row))
-    },
-  }
-  const fetcher = async (input, init) => {
-    const url = new URL(input)
-    assert.equal(url.protocol, 'https:')
-    assert.equal(url.host, 'api.scraperapi.com')
-    assert.equal(url.searchParams.get('api_key'), KEY)
-    assert.equal(url.searchParams.get('url'), 'https://datalake-prod2018.rbfa.be/graphql')
-    assert.equal(init.method, 'POST')
-    assert.equal(init.cache, 'no-store')
+function harness(options = {}) {
+  let state = snapshot(), writes = 0
+  const calls = []
+  const fetcher = async (url, init) => {
+    assert.equal(url, 'https://www.rbfa.be/graphql')
+    assert.equal(init.method, 'POST'); assert.equal(init.redirect, 'error')
+    assert.equal(Object.keys(init.headers).some(key => /cookie|authorization|proxy/i.test(key)), false)
     assert.ok(init.signal instanceof AbortSignal)
-    const body = JSON.parse(init.body)
-    assert.equal(body.variables.language, 'fr')
-    assert.match(body.extensions.persistedQuery.sha256Hash, /^[a-f0-9]{64}$/)
-    const request = { teamId: body.variables.teamId, operation: body.operationName, signal: init.signal }
-    calls.requests.push(request)
-    calls.active++
-    calls.maximumActive = Math.max(calls.maximumActive, calls.active)
-    try {
-      const reply = options.respond ? await options.respond(request) : undefined
-      return reply ?? Response.json(envelope(request.operation))
-    } finally { calls.active-- }
+    const body = JSON.parse(init.body), team = TEAMS.find(team => team.id === body.variables.teamId)
+    const op = Object.values(OPERATIONS).find(op => op.operationName === body.operationName)
+    assert.equal(body.extensions.persistedQuery.sha256Hash, op.hash); assert.equal(body.variables.language,'fr')
+    calls.push({ teamId: team.id, operation: op.operationName })
+    const data = options.respond?.(team, op.operationName, init)
+    if (data !== undefined) return await data
+    return Response.json(op.operationName === 'GetUpcomingMatch' ? { data: { upcomingMatch: match(team) } } : rankingResponse(team, options.current !== false))
   }
-  return {
-    calls, cache,
-    snapshot: () => JSON.stringify([...cache]),
-    run: limits => synchronizeRbfa({
-      store, fetcher, scraperApiKey: KEY, now: () => NOW,
-      limits: limits ?? { jobMs: 1000, requestMs: 250, databaseMs: 250 },
-    }),
+  const store = { async read() { return structuredClone(state) }, async apply(plan) {
+    writes++; if (options.conflict) { state.rows[0].updated_at='2026-11-16T11:00:00Z'; throw Error('conflict') }
+    assert.ok(isDeepStrictEqual(state,plan.snapshot)); state = { schema: state.schema, rows: structuredClone(plan.rows) }
+  } }
+  return { store, fetcher, calls, writes: () => writes, state: () => structuredClone(state),
+    run: (overrides = {}) => runRefresh({ store, fetcher, now: () => NOW, confirm: async () => true, ...overrides }),
   }
 }
 
-function untilAborted(signal) {
-  return new Promise((_resolve, reject) => {
-    const abort = () => reject(new Error(`Private transport URL contains ${KEY}`))
-    if (signal.aborted) abort()
-    else signal.addEventListener('abort', abort, { once: true })
-  })
-}
-
-test('sync targets only distinct numeric IDs linked to profiles, and never deletes an old team cache', async () => {
-  const f = fixture({ ids: ['102', ' 101 ', '101', null, '', ' ', 'bad-id', 10, {}] })
-  const oldUnlinked = structuredClone(f.cache.get('999'))
-  const result = await f.run()
-  assert.deepEqual(f.calls.reads[1].ids, ['101', '102'])
-  assert.deepEqual([...new Set(f.calls.requests.map(call => call.teamId))], ['101', '102'])
-  assert.equal(f.calls.requests.length, 4)
-  assert.equal(result.summary.invalidTeamIds, 3)
-  assert.equal(result.success, false)
-  assert.deepEqual(f.cache.get('999'), oldUnlinked)
-})
-
-test('successful snapshots preserve JSON fields and timestamp offsets, with a reliable write summary', async () => {
-  const f = fixture()
-  const result = await f.run()
-  assert.equal(result.success, true)
-  assert.deepEqual(plain(result.summary), {
-    teams: 2, updated: 2, unchanged: 0, failed: 0, skipped: 0,
-    writesSucceeded: 2, writesFailed: 0, invalidTeamIds: 0,
-  })
-  assert.ok(f.calls.maximumActive <= 2)
-  for (const { row } of f.calls.writes) {
-    assert.deepEqual(row.upcoming_match, match())
-    assert.deepEqual(row.rankings, rankings())
-    assert.equal(row.updated_at, new Date(NOW).toISOString())
+test('two teams, both resources, four sequential POSTs and one verified atomic batch', async () => {
+  const f=harness(), before=f.state(), result=await f.run()
+  assert.equal(result.status,'updated'); assert.equal(f.calls.length,4); assert.equal(f.writes(),1)
+  assert.equal(f.state().rows.length,2)
+  for (const [i, row] of f.state().rows.entries()) {
+    assert.notEqual(row.upcoming_match.id,before.rows[i].upcoming_match.id)
+    assert.equal(row.rankings.series.id,TEAMS[i].preferredSeries)
+    assert.equal(row.rankings.teams[0].points,3); assert.equal(row.rankings.teams[0].clubRegistrationNumber,'FAKE')
+    assert.equal(Date.parse(row.updated_at),NOW); assert.equal(row.upcoming_match.startTime,'2026-11-21T16:00:00')
   }
 })
-
-test('profiles with no linked team cause no API calls, cache reads or writes', async () => {
-  const f = fixture({ ids: [null, '', ' '] })
-  const before = f.snapshot()
-  const result = await f.run()
-  assert.equal(result.success, true)
-  assert.equal(result.summary.teams, 0)
-  assert.equal(f.calls.reads.length, 1)
-  assert.equal(f.calls.requests.length + f.calls.writes.length, 0)
-  assert.equal(f.snapshot(), before)
+test('previously past cache can be replaced by a valid fresh fixture, but not by another past response', async () => {
+  const f=harness({ respond:(team,op)=>op==='GetUpcomingMatch'?Response.json({data:{upcomingMatch:match(team,{startTime:'2026-11-14T15:00:00'})}}):undefined })
+  const before=f.state(); await assert.rejects(f.run(),{code:'STALE_MATCH'});assert.deepEqual(f.state(),before);assert.equal(f.calls.length,1);assert.equal(f.writes(),0)
+})
+test('explicit absence of upcoming match stores SQL-null candidate, not an unavailable/error state', async () => {
+  const f=harness({respond:(_team,op)=>op==='GetUpcomingMatch'?Response.json({data:{upcomingMatch:null}}):undefined})
+  await f.run();assert.ok(f.state().rows.every(row=>row.upcoming_match===null));assert.equal(f.writes(),1)
+})
+test('missing second-round rankings use identified first-round history, never first-round points as second-round points', async () => {
+  const f=harness({current:false});const result=await f.run()
+  for(const [i,row] of f.state().rows.entries()) {assert.equal(row.rankings.series.id,TEAMS[i].historicalSeries);assert.equal(row.rankings.requestedSeries.id,TEAMS[i].preferredSeries);assert.equal(row.rankings.teams[0].points,10)}
+  assert.ok(result.plan.summary.every(row=>!row.currentRankingAvailable))
+})
+test('ranking order cannot override an explicit second-round identity', () => {
+  const team=TEAMS[0], response=rankingResponse(team);response.data.teamSeriesAndRankings.rankings.reverse()
+  assert.equal(selectRankings(response,team,table(team)).series.id,team.preferredSeries)
+})
+test('an empty ranking response is distinguished from failure; existing history is preserved without false freshness', async () => {
+  const f=harness({respond:(team,op)=>{if(op==='GetUpcomingMatch')return;const data=rankingResponse(team);data.data.teamSeriesAndRankings.rankings=[];return Response.json(data)}})
+  const before=f.state();await assert.rejects(f.run(),{code:'RANKINGS_ABSENT'});assert.deepEqual(f.state(),before);assert.equal(f.writes(),0)
+  const empty=rankingResponse(TEAMS[0]);empty.data.teamSeriesAndRankings.rankings=[]
+  assert.equal(selectRankings(empty,TEAMS[0],null),null)
+})
+for(const [name,body] of [
+  ['GraphQL errors despite HTTP 200',{errors:[{extensions:{code:'PERSISTED_QUERY_NOT_FOUND'}}],data:{upcomingMatch:null}}],
+  ['missing data',{data:{}}],['partial match',{data:{upcomingMatch:{startTime:'2026-11-21T16:00:00'}}}],
+])test(name+' stops before writes and before further requests',async()=>{
+  const f=harness({respond:()=>Response.json(body)}),before=f.state();await assert.rejects(f.run());assert.equal(f.calls.length,1);assert.equal(f.writes(),0);assert.deepEqual(f.state(),before)
+})
+test('second-team failure cancels the whole write batch, even after first-team success', async () => {
+  const f=harness({respond:(team)=>team.id===TEAMS[1].id?Response.json({errors:[{}]}):undefined}),before=f.state()
+  await assert.rejects(f.run());assert.equal(f.calls.length,3);assert.equal(f.writes(),0);assert.deepEqual(f.state(),before)
+})
+test('partial/wrong/duplicate general tables and changed series cannot overwrite valid cache', () => {
+  const team=TEAMS[0]
+  for(const change of [
+    root=>{delete root.rankings[1].rankings[0].teams[0].points},
+    root=>{root.rankings[1].rankings[0].teams[0].teamId='other'},
+    root=>{root.rankings[1].rankings[0].teams.push(root.rankings[1].rankings[0].teams[0])},
+    root=>{root.series.pop()},
+    root=>{root.rankings.push(root.rankings[0])},
+  ]){const response=rankingResponse(team);change(response.data.teamSeriesAndRankings);assert.throws(()=>selectRankings(response,team,table(team)))}
+})
+test('metadata carry-over requires matching club and team, never overwrites an explicit returned value', () => {
+  const team=TEAMS[0], previous=table(team,{clubRegistrationNumber:'old'})
+  const response=rankingResponse(team);response.data.teamSeriesAndRankings.rankings[1].rankings[0].teams[0].clubId='456'
+  assert.equal(selectRankings(response,team,previous).teams[0].clubRegistrationNumber,undefined)
+  response.data.teamSeriesAndRankings.rankings[1].rankings[0].teams[0].clubRegistrationNumber=null
+  assert.equal(selectRankings(response,team,previous).teams[0].clubRegistrationNumber,null)
+})
+test('timeouts bound the request AND JSON body without retries', async () => {
+  for(const fetcher of [()=>new Promise(()=>{}),async()=>({ok:true,json:()=>new Promise(()=>{})})]){
+    let calls=0;await assert.rejects(boundedJson(()=>{calls++;return fetcher()},'https://www.rbfa.be/graphql',{},10),{code:'TIMEOUT'});assert.equal(calls,1)
+  }
+})
+test('HTTP errors and redirect failures stay sanitized and never retry', async () => {
+  for(const fetcher of [async()=>new Response('secret',{status:503}),async()=>{throw Error('secret-token')}])await assert.rejects(boundedJson(fetcher,'https://www.rbfa.be/graphql',{}),error=>!error.message.includes('secret'))
+})
+test('dry-run performs fresh reads and four fresh POSTs, without confirmation or writer', async () => {
+  const f=harness();let confirmations=0
+  await f.run({dryRun:true,confirm:()=>{confirmations++;throw Error('never')}})
+  assert.equal(f.writes(),0);assert.equal(f.calls.length,4);assert.equal(confirmations,0)
+})
+test('refused confirmation and detected concurrent state never cause an additional write', async () => {
+  const f=harness();assert.equal((await f.run({confirm:async()=>false})).status,'cancelled');assert.equal(f.writes(),0)
+  const conflict=harness({conflict:true});await assert.rejects(conflict.run());assert.equal(conflict.writes(),1)
+})
+test('re-execution keeps data identical and only renews the legitimate full-check timestamp; no duplicates', async () => {
+  const f=harness();await f.run();const before=f.state();await f.run({now:()=>NOW+60_000});const after=f.state()
+  assert.equal(after.rows.length,2)
+  for(let i=0;i<2;i++){assert.deepEqual(after.rows[i].upcoming_match,before.rows[i].upcoming_match);assert.deepEqual(after.rows[i].rankings,before.rows[i].rankings);assert.equal(Date.parse(after.rows[i].updated_at),NOW+60_000)}
+})
+test('missing cache, invalid schema, RLS off, triggers, rules and inbound FKs abort before fetching', async () => {
+  for(const change of [s=>s.rows.pop(),s=>s.rows.push(s.rows[0]),s=>s.schema.rls=false,s=>s.schema.generated=true,s=>s.schema.triggers.push('touch_updated_at'),s=>s.schema.rules.push('rule'),s=>s.schema.foreignKeys.push('fk')]){
+    const s=snapshot();change(s);assert.throws(()=>validateSnapshot(s))
+    await assert.rejects(prepareRefresh({store:{read:async()=>s},fetcher:()=>assert.fail('no RBFA')}))
+  }
+})
+test('wrong/missing credentials fail before ANY management request', async () => {
+  let calls=0;const fetcher=()=>{calls++;throw Error('never')}
+  await assert.rejects(createManagementStore({token:'fake',projectRef:'other',dryRun:true,fetcher}),{code:'WRONG_PROJECT'})
+  await assert.rejects(createManagementStore({token:'',dryRun:true,fetcher}),{code:'NO_CREDENTIALS'});assert.equal(calls,0)
+})
+test('management project is explicitly verified and dry-run has only a read-only capability', async () => {
+  const calls=[];const fetcher=async(url,init)=>{calls.push({url,init});return Response.json(url.endsWith('/read-only')?[{snapshot:snapshot()}]:{id:PROJECT_REF})}
+  const store=await createManagementStore({token:'sbp_SYNTHETIC',dryRun:true,fetcher});assert.equal('apply' in store,false)
+  await store.read(TEAMS);assert.equal(calls.length,2);assert.ok(calls[1].url.endsWith('/database/query/read-only'));assert.equal(JSON.parse(calls[1].init.body).query,SNAPSHOT_SQL)
+  await assert.rejects(createManagementStore({token:'sbp_SYNTHETIC',dryRun:true,fetcher:async()=>Response.json({id:'other'})}),{code:'WRONG_PROJECT'})
+})
+test('uncertain database write is never retried', async () => {
+  const plan=await prepareRefresh({store:harness().store,fetcher:harness().fetcher,now:()=>NOW});let writes=0
+  const store=await createManagementStore({token:'sbp_SYNTHETIC',dryRun:false,fetcher:async(url)=>{if(url.endsWith('/database/query')){writes++;throw Error('private transport')};return Response.json({id:PROJECT_REF})}})
+  assert.equal((await store.apply(plan)).transport,'response-lost');assert.equal(writes,1)
+  const sql=atomicUpdateSql(plan);assert.match(sql,/FOR UPDATE/);assert.match(sql,/RBFA_CONCURRENT_CHANGE/);assert.match(sql,/GET DIAGNOSTICS/);assert.doesNotMatch(sql,/INSERT INTO|DELETE FROM|CREATE FUNCTION|GRANT|ALTER TABLE/)
 })
 
-test('only valid explicit absence can clear an old upcoming match and ranking', async () => {
-  const f = fixture({ ids: ['101'], respond: ({ operation }) => Response.json(operation === 'GetUpcomingMatch'
-    ? { data: { upcomingMatch: null } }
-    : { data: { teamSeriesAndRankings: { rankings: [] } } }) })
-  const result = await f.run()
-  assert.equal(result.success, true)
-  assert.equal(f.cache.get('101').upcoming_match, null)
-  assert.equal(f.cache.get('101').rankings, null)
-})
-
-test('HTTP 200 GraphQL errors, partial responses and malformed bodies never replace a valid snapshot', async t => {
-  const failures = [
-    ['GraphQL errors', () => Response.json({ ...envelope('GetUpcomingMatch'), errors: [{ message: KEY }] }), 'GRAPHQL_ERROR'],
-    ['missing field', () => Response.json({ data: {} }), 'INVALID_RESPONSE'],
-    ['partial match', () => Response.json({ data: { upcomingMatch: { homeTeam: { name: 'Synthetic' } } } }), 'INVALID_RESPONSE'],
-    ['invalid JSON', () => new Response('INVALID_PRIVATE_PROVIDER_BODY'), 'INVALID_JSON'],
-    ['HTTP failure', () => new Response(KEY, { status: 503 }), 'HTTP_ERROR'],
-    ['HTTP 500 exhausted provider retries', () => new Response('Request failed after automatic retries', { status: 500 }), 'HTTP_ERROR'],
-  ]
-  for (const [name, response, reason] of failures) {
-    await t.test(name, async () => {
-      const f = fixture({ ids: ['101'], respond: ({ operation }) => operation === 'GetUpcomingMatch' ? response() : undefined })
-      const before = f.snapshot()
-      const result = await f.run()
-      assert.equal(result.success, false)
-      assert.equal(result.results[0].reason, reason)
-      assert.equal(result.results[0].cache, 'preserved')
-      assert.equal(f.calls.writes.length, 0)
-      assert.equal(f.calls.requests.length, 2, 'no application retry or fallback on failure')
-      assert.equal(f.snapshot(), before)
-      assert.doesNotMatch(JSON.stringify(result), /SYNTHETIC_API_KEY|PRIVATE_PROVIDER_BODY/)
+test('management HTTP outcomes are classified by independent read, with no retry', async () => {
+  for (const scenario of [
+    { name:'JSON', response:()=>Response.json([],{status:201}), state:'new', outcome:'updated', transport:'success-json' },
+    { name:'empty', response:()=>new Response(null,{status:201}), state:'new', outcome:'updated', transport:'success-empty' },
+    { name:'unexpected JSON', response:()=>Response.json({unexpected:true},{status:201}), state:'new', outcome:'updated', transport:'success-unexpected' },
+    { name:'malformed JSON', response:()=>new Response('not-json',{status:201}), state:'old', code:'WRITE_NOT_APPLIED', transport:'success-unexpected' },
+    { name:'response lost after commit', response:()=>{throw Error('private')}, state:'new', outcome:'updated', transport:'response-lost' },
+    { name:'HTTP failure before commit', response:()=>new Response('private',{status:403}), state:'old', code:'WRITE_NOT_APPLIED', transport:'http-error' },
+    { name:'timeout before response', response:()=>new Promise(()=>{}), state:'old', code:'WRITE_NOT_APPLIED', transport:'response-lost' },
+    { name:'concurrent modification', response:()=>new Response('private',{status:409}), state:'conflict', code:'WRITE_CONFLICT', transport:'http-error' },
+    { name:'one inconsistent row', response:()=>Response.json([],{status:201}), state:'partial', code:'WRITE_CONFLICT', transport:'success-json' },
+    { name:'committed but reread unavailable', response:()=>Response.json([],{status:201}), state:'unavailable', code:'WRITE_UNCERTAIN', transport:'success-json' },
+  ]) {
+    let writes=0, reads=0, prepared
+    const f=harness()
+    const fetcher=async(url,init)=>{
+      if (url==='https://www.rbfa.be/graphql') return f.fetcher(url,init)
+      if (url.endsWith('/database/query/read-only')) {
+        reads++
+        if(reads===1)return Response.json([{snapshot:snapshot()}])
+        if(scenario.state==='unavailable')throw Error('private')
+        const value=snapshot()
+        if(['new','partial'].includes(scenario.state))value.rows=structuredClone(prepared.rows)
+        if(scenario.state==='partial')value.rows[0]=structuredClone(prepared.snapshot.rows[0])
+        if(scenario.state==='conflict')value.rows[0].updated_at='2026-11-16T11:00:00Z'
+        return Response.json([{snapshot:value}])
+      }
+      if(url.endsWith('/database/query')){writes++;return scenario.response()}
+      return Response.json({id:PROJECT_REF})
+    }
+    const store=await createManagementStore({token:'sbp_SYNTHETIC',dryRun:false,fetcher,writeTimeout:10})
+    const apply=store.apply
+    const tracked={read:store.read,apply:async plan=>{prepared=plan;return apply(plan)}}
+    const pending=runRefresh({store:tracked,fetcher,now:()=>NOW,confirm:async()=>true})
+    if(scenario.code) await assert.rejects(pending,error=>{
+      assert.equal(error.code,scenario.code,scenario.name)
+      assert.equal(error.diagnostic.transport,scenario.transport)
+      assert.doesNotMatch(error.message,/Aucune donnée modifiée|private/)
+      if(scenario.code==='WRITE_UNCERTAIN')assert.match(error.message,/peut-être été actualisées/)
+      return true
     })
+    else {const result=await pending;assert.equal(result.status,scenario.outcome,scenario.name);assert.equal(result.diagnostic.transport,scenario.transport)}
+    assert.equal(writes,1,scenario.name);assert.equal(reads,2,scenario.name)
   }
 })
-
-test('a provider outage preserves the exact cache and a later successful execution refreshes both fields', async () => {
-  let outage = true
-  const f = fixture({ respond: () => outage ? new Response('Request failed after automatic retries', { status: 500 }) : undefined })
-  const before = f.snapshot()
-  const failed = await f.run()
-  assert.equal(failed.summary.failed, 2)
-  assert.equal(f.calls.requests.length, 4)
-  assert.equal(f.calls.writes.length, 0)
-  assert.equal(f.snapshot(), before)
-  outage = false
-  const recovered = await f.run()
-  assert.equal(recovered.success, true)
-  assert.equal(recovered.summary.writesSucceeded, 2)
-  assert.equal(f.calls.requests.length, 8)
-  assert.ok(f.calls.maximumActive <= 2)
-  assert.deepEqual(f.cache.get('101').rankings, rankings())
-  assert.equal(f.cache.get('101').updated_at, new Date(NOW).toISOString())
+test('private configuration rejects unsafe permissions, wrong project and symbolic links', async t => {
+  const dir=mkdtempSync(join(tmpdir(),'rbfa-config-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));const path=join(dir,'config.json')
+  assert.deepEqual(await readConfiguration(path),{projectRef:PROJECT_REF})
+  writeFileSync(path,JSON.stringify({projectRef:PROJECT_REF,accessToken:'sbp_SYNTHETIC'}),{mode:0o600});assert.equal((await readConfiguration(path)).projectRef,PROJECT_REF)
+  chmodSync(path,0o644);await assert.rejects(readConfiguration(path),{code:'PRIVATE_CONFIG'});chmodSync(path,0o600)
+  const link=join(dir,'link');symlinkSync(path,link);await assert.rejects(readConfiguration(link),{code:'PRIVATE_CONFIG'})
+  writeFileSync(path,JSON.stringify({projectRef:'other'}));await assert.rejects(readConfiguration(path),{code:'WRONG_PROJECT'})
+})
+test('invalid CLI arguments fail before configuration/network or confirmation', async () => {
+  for(const args of [['--unknown'],['--report'],['--report','--dry-run'],['--configure','--dry-run'],['--report','/outside/report.json']])await assert.rejects(main(args))
 })
 
-test('a failed ranking response also preserves both old fields, even when no upcoming match is confirmed', async () => {
-  const f = fixture({ ids: ['101'], respond: ({ operation }) => Response.json(operation === 'GetUpcomingMatch'
-    ? { data: { upcomingMatch: null } }
-    : { data: { teamSeriesAndRankings: { rankings: null } } }) })
-  const before = f.snapshot()
-  const result = await f.run()
-  assert.equal(result.results[0].reason, 'INVALID_RESPONSE')
-  assert.equal(f.calls.writes.length, 0)
-  assert.equal(f.snapshot(), before)
-})
 
-test('one team failure does not stop a later team from completing its snapshot', async () => {
-  const f = fixture({ respond: ({ teamId }) => teamId === '101'
-    ? Response.json({ errors: [{ message: KEY }] }) : undefined })
-  const oldFailed = structuredClone(f.cache.get('101'))
-  const result = await f.run()
-  assert.equal(result.success, false)
-  assert.equal(result.summary.failed, 1)
-  assert.equal(result.summary.updated, 1)
-  assert.equal(result.summary.writesSucceeded, 1)
-  assert.deepEqual(f.cache.get('101'), oldFailed)
-  assert.deepEqual(f.calls.writes.map(({ row }) => row.team_id), ['102'])
-})
-
-test('an upsert error is counted and does not falsely report success or stop other teams', async () => {
-  const f = fixture({ write: async row => {
-    if (row.team_id === '101') throw new RbfaSyncError('DATABASE_WRITE_ERROR')
-  } })
-  const result = await f.run()
-  assert.equal(result.summary.writesFailed, 1)
-  assert.equal(result.summary.writesSucceeded, 1)
-  assert.equal(result.results[0].cache, 'unknown')
-  assert.equal(result.results[0].reason, 'DATABASE_WRITE_ERROR')
-  assert.equal(result.results[1].status, 'updated')
-})
-
-test('unchanged content still refreshes updated_at after a verified write', async () => {
-  const reordered = { additional: { retained: true }, series: { name: 'Synthetic league' },
-    awayTeam: { logo: null, name: 'Synthetic away' }, homeTeam: { logo: null, name: 'Synthetic home' },
-    startTime: match().startTime, id: match().id }
-  const f = fixture({ ids: ['101'], cache: [initialRow('101', { upcoming_match: reordered })] })
-  const result = await f.run()
-  assert.equal(result.summary.unchanged, 1)
-  assert.equal(result.summary.updated, 0)
-  assert.equal(result.summary.writesSucceeded, 1)
-  assert.equal(result.results[0].cache, 'refreshed')
-  assert.equal(f.cache.get('101').updated_at, new Date(NOW).toISOString())
-})
-
-test('a supposedly upcoming response in the past is rejected, not converted to a confirmed absence', async () => {
-  const f = fixture({ ids: ['101'], respond: ({ operation }) => operation === 'GetUpcomingMatch'
-    ? Response.json(envelope(operation, { ...match(), startTime: new Date(NOW).toISOString() })) : undefined })
-  const before = f.snapshot()
-  const result = await f.run()
-  assert.equal(result.results[0].reason, 'STALE_UPCOMING_MATCH')
-  assert.equal(f.calls.writes.length, 0)
-  assert.equal(f.snapshot(), before)
-})
-
-test('historical ISO dates do not reject synchronization or get rewritten, and report the unresolved timezone', async () => {
-  for (const startTime of ['2026-01-25T14:30:00', '2026-07-25T14:30:00.123',
-    '2026-03-29T02:30:00', '2026-10-25T02:30:00']) {
-    const f = fixture({ respond: ({ teamId, operation }) => teamId === '101' && operation === 'GetUpcomingMatch'
-      ? Response.json(envelope(operation, { ...match(), startTime })) : undefined })
-    const result = await f.run()
-    assert.equal(result.success, true)
-    assert.equal(result.summary.writesSucceeded, 2)
-    assert.equal(f.cache.get('101').upcoming_match.startTime, startTime)
-    assert.equal(result.results.find(row => row.teamId === '101').warning, 'TIME_ZONE_UNCONFIRMED')
-    assert.equal(result.results.find(row => row.teamId === '102').warning, undefined)
+test('masked credential input never echoes the token and restores terminal state on success/cancel', async () => {
+  for (const cancel of [false,true]) {
+    const input=new EventEmitter();input.isTTY=true;input.isRaw=false;input.setRawMode=value=>{input.isRaw=value};input.resume=()=>{};input.pause=()=>{}
+    let output='';const pending=hiddenToken(input,{write:value=>{output+=value}})
+    input.emit('data',Buffer.from(cancel?'\u0003':'sbp_SYNTHETIC_PRIVATE_TOKEN\r'))
+    if(cancel)await assert.rejects(pending,{code:'CANCELLED'});else assert.equal(await pending,'sbp_SYNTHETIC_PRIVATE_TOKEN')
+    assert.equal(input.isRaw,false);assert.doesNotMatch(output,/SYNTHETIC_PRIVATE_TOKEN/);assert.equal(input.listenerCount('data'),0)
   }
-})
-
-test('a fetch timeout aborts the slow team and lets the next team finish', async () => {
-  const f = fixture({ respond: ({ teamId, signal }) => teamId === '101' ? untilAborted(signal) : undefined })
-  const result = await f.run({ jobMs: 1000, requestMs: 10, databaseMs: 250 })
-  assert.equal(result.results[0].reason, 'REQUEST_TIMEOUT')
-  assert.equal(result.results[0].cache, 'preserved')
-  assert.equal(result.results[1].status, 'updated')
-  assert.ok(f.calls.requests.filter(call => call.teamId === '101').every(call => call.signal.aborted))
-  assert.ok(f.calls.maximumActive <= 2)
-  assert.doesNotMatch(JSON.stringify(result), /SYNTHETIC_API_KEY|Private transport/)
-})
-
-test('the timeout includes reading a slow JSON response body', async () => {
-  const f = fixture({ ids: ['101'], respond: ({ signal }) => ({ ok: true, json: () => untilAborted(signal) }) })
-  const result = await f.run({ jobMs: 1000, requestMs: 10, databaseMs: 250 })
-  assert.equal(result.results[0].reason, 'REQUEST_TIMEOUT')
-  assert.equal(f.calls.writes.length, 0)
-})
-
-test('the local deadline preserves the cache even when the provider continues processing after cancellation', async () => {
-  const pending = []
-  const f = fixture({ ids: ['101'], respond: () => new Promise(resolve => pending.push(resolve)) })
-  const before = f.snapshot()
-  try {
-    const result = await f.run({ jobMs: 1000, requestMs: 10, databaseMs: 250 })
-    assert.equal(result.results[0].reason, 'REQUEST_TIMEOUT')
-    assert.equal(result.results[0].cache, 'preserved')
-    assert.equal(f.calls.requests.length, 2)
-    assert.equal(f.calls.writes.length, 0)
-    assert.ok(f.calls.requests.every(request => request.signal.aborted))
-    assert.equal(f.snapshot(), before)
-    assert.equal(pending.length, 2, 'client cancellation does not acknowledge provider cancellation')
-  } finally {
-    for (const resolve of pending) resolve(Response.json(envelope('GetUpcomingMatch')))
-  }
-})
-
-test('database source/cache read failures abort without API calls or mutations', async () => {
-  for (const failure of ['source', 'cacheRead']) {
-    const f = fixture({ [failure]: async () => { throw new RbfaSyncError('DATABASE_READ_ERROR') } })
-    const before = f.snapshot()
-    await assert.rejects(f.run(), { code: 'DATABASE_READ_ERROR' })
-    assert.equal(f.calls.requests.length + f.calls.writes.length, 0)
-    assert.equal(f.snapshot(), before)
-  }
-})
-
-test('database deadlines cancel slow reads and writes', async () => {
-  const read = fixture({ source: untilAborted })
-  await assert.rejects(read.run({ jobMs: 1000, requestMs: 250, databaseMs: 10 }), { code: 'DATABASE_TIMEOUT' })
-  assert.equal(read.calls.requests.length, 0)
-  const write = fixture({ ids: ['101'], write: (_row, signal) => untilAborted(signal) })
-  const result = await write.run({ jobMs: 1000, requestMs: 250, databaseMs: 10 })
-  assert.equal(result.results[0].reason, 'DATABASE_TIMEOUT')
-  assert.equal(result.results[0].cache, 'unknown')
-  assert.equal(result.summary.writesFailed, 1)
-})
-
-test('the overall job deadline cancels pending work and marks remaining teams as skipped', async () => {
-  const f = fixture({ ids: ['101', '102', '103'], respond: ({ signal }) => untilAborted(signal) })
-  const before = f.snapshot()
-  const result = await f.run({ jobMs: 15, requestMs: 1000, databaseMs: 1000 })
-  assert.equal(result.results[0].reason, 'JOB_TIMEOUT')
-  assert.equal(result.summary.failed, 1)
-  assert.equal(result.summary.skipped, 2)
-  assert.equal(f.calls.requests.length, 2)
-  assert.equal(f.snapshot(), before)
-})
-
-test('oldest or missing cache snapshots take priority within the same bounded cron budget', async () => {
-  const f = fixture({ ids: ['101', '102', '103'], cache: [
-    initialRow('101', { updated_at: '2026-10-18T12:00:00Z' }),
-    initialRow('102', { updated_at: '2026-10-10T12:00:00Z' }),
-  ] })
-  await f.run()
-  assert.deepEqual(f.calls.writes.map(({ row }) => row.team_id), ['103', '102', '101'])
-  assert.equal(RBFA_SYNC_LIMITS.jobMs, 55_000)
-  assert.equal(RBFA_SYNC_LIMITS.requestMs, 20_000)
-  assert.equal(RBFA_SYNC_LIMITS.databaseMs, 5_000)
 })

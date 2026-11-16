@@ -469,3 +469,18 @@ test('public Stade labels the player team without changing the dashboard label o
     assert.doesNotMatch(result.html, /href="\/dashboard\/settings"/)
   }
 })
+
+test('ranking series is explicit and historical first-round points never masquerade as second-round points', async () => {
+  for (const variant of ['default','stade']) {
+    const table = { ...rankings(), series: { id: 'CHP_130708', name: 'Premier tour fictif' }, requestedSeries: { id: 'CHP_131655', name: 'Deuxième tour fictif' } }
+    const data = { upcoming: { status: 'unresolved', match: upcomingMatch({ startTime:'2026-10-25T14:00:00', series:{id:'CHP_131655',name:'Deuxième tour fictif'} }) }, rankings:table }
+    const result=await widget(data,{teamId:'368465',isDashboard:true,variant})
+    assert.match(result.html,/Premier tour fictif/)
+    assert.match(result.html,/Classement historique\. Deuxième tour fictif : classement indisponible/)
+    assert.match(result.html,/Fuseau horaire à confirmer/)
+    table.series={id:'CHP_131655',name:'Deuxième tour fictif'}
+    assert.doesNotMatch((await widget(data,{teamId:'368465',isDashboard:true,variant})).html,/Classement historique/)
+    delete table.series;delete table.requestedSeries
+    assert.match((await widget(data,{teamId:'368465',isDashboard:true,variant})).html,/Compétition du classement non identifiée/)
+  }
+})

@@ -36,13 +36,12 @@ test('actual Supabase clients infer rows, writes, RPC arguments and one-to-one j
   assert.equal(checked.getCompilerOptions().noEmit, true)
 })
 
-test('browser, server, proxy and cron instantiate clients with the complete Database schema', () => {
+test('browser, server and proxy instantiate clients with the complete Database schema', () => {
   const checked = typecheckProgram()
   for (const [relativePath, constructor] of [
     ['src/utils/supabase/client.ts', 'createBrowserClient'],
     ['src/utils/supabase/server.ts', 'createServerClient'],
     ['src/utils/supabase/proxy.ts', 'createServerClient'],
-    ['src/app/api/cron/rbfa/route.ts', 'createClient'],
   ]) {
     const source = checked.getSourceFile(`${root}${relativePath}`)
     assert.ok(source, `${relativePath} must be part of the real compilation`)
