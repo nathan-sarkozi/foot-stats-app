@@ -29,7 +29,7 @@ const fixturePath = join(preview, 'fixtures.json')
 const createData = mode === 'profiles' ? createPublicProfileDemoData : mode === 'goals' || mode === 'navigation' ? createGoalsDemoData : mode === 'review' ? createReviewDemoData : createRecordDemoData
 const fixtures = mode !== 'seasons' ? {
   ...createData(year), scenarios: Object.fromEntries(['full', 'empty', 'short', 'unknown'].map(scenario => [scenario, createData(year, scenario)])),
-} : createSeasonDemoData(year)
+} : createSeasonDemoData(year, { continuousCareer: true })
 writeFileSync(fixturePath, JSON.stringify(fixtures), { mode: 0o600 })
 unlinkSync(join(preview, 'src/utils/supabase/server.ts'))
 writeFileSync(join(preview, 'src/utils/supabase/server.js'), readFileSync(join(root, 'tests/fixtures/season-demo-server.mjs'), 'utf8').replace('__FIXTURE_PATH__', fixturePath).replace('__ALLOW_GOAL_WRITES__', mode === 'goals' ? 'true' : 'false'))

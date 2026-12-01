@@ -9,6 +9,8 @@ import * as readErrors from '../../src/utils/readErrors.ts'
 import { cssModuleMock, loadUiModule } from './load-ui-module.mjs'
 import * as competitionFilters from '../../src/utils/competitionFilters.ts'
 import * as seasonPresentation from '../../src/utils/seasonPresentation.ts'
+import * as positionMap from '../../src/utils/positionMap.ts'
+import * as publicCareer from '../../src/utils/publicCareer.ts'
 import { loadSeasonContext } from '../../src/utils/loadSeasonContext.ts'
 
 const require = createRequire(import.meta.url)
@@ -73,6 +75,8 @@ export async function renderServerPage(relativePath, options = {}) {
     '@/utils/seasonNavigation': loadUiModule('src/utils/seasonNavigation.ts', { './competitionFilters': competitionFilters }),
     '@/utils/loadSeasonContext': { loadSeasonContext },
     '@/utils/seasonPresentation': seasonPresentation,
+    '@/utils/positionMap': positionMap,
+    '@/utils/publicCareer': publicCareer,
     '@/utils/getClubLogo': { getClubLogo: () => undefined },
     'next/navigation': {
       notFound() { throw new Error('NOT_FOUND') },
@@ -80,6 +84,7 @@ export async function renderServerPage(relativePath, options = {}) {
     },
     'next/link': component(({ children, ...props }) => React.createElement('a', props, children)),
     'next/image': component(() => null),
+    './ProfileTabs': component(() => null),
   }
 
   const statCard = ({ title, value, subtitle }) => {
@@ -109,11 +114,14 @@ export async function renderServerPage(relativePath, options = {}) {
       if (name.endsWith('.module.css')) return cssModuleMock
       if (name.endsWith('/MatchSummary')) return loadUiModule('src/app/dashboard/components/MatchSummary.tsx', mocks)
       if (name.endsWith('/PublicMatchCard')) return loadUiModule('src/app/profile/[userId]/components/PublicMatchCard.tsx', mocks)
+      if (name.endsWith('/ProfileHeader')) return loadUiModule('src/app/profile/[userId]/components/ProfileHeader.tsx', mocks)
+      if (name.endsWith('/CareerStrip')) return loadUiModule('src/app/profile/[userId]/components/CareerStrip.tsx', mocks)
       if (name.endsWith('/StatCard')) return component(statCard)
       if (name.endsWith('/StatsChart')) return component(statsChart)
       if (name.endsWith('/SeasonSelector')) return component(props => { widgets.push({ name: 'SeasonSelector', props }); return null })
       if (name.endsWith('/SeasonCareerContext')) return loadUiModule('src/components/SeasonCareerContext.tsx', mocks)
       if (name.endsWith('/SeasonStatCards')) return loadUiModule('src/components/SeasonStatCards.tsx', { '@/app/dashboard/components/StatCard': component(statCard) })
+      if (name.endsWith('/PositionMap')) return loadUiModule('src/components/PositionMap.tsx', mocks)
       if (name.endsWith('/TeamWidget') || name.endsWith('/CompetitionFilter') || name.endsWith('/FormGuide')) {
         return component(props => { widgets.push({ name: name.split('/').at(-1), props }); return null })
       }

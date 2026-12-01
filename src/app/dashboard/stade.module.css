@@ -17,7 +17,7 @@
 .dashboard a { text-decoration: none; }
 .dashboard :is(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--stadium-accent); outline-offset: 5px; }
 .dashboard :is(section, h2) { scroll-margin-top: 90px; }
-.hero { composes: hero from '../../components/stadium-motion.module.css'; display: flex; align-items: center; justify-content: space-between; gap: 30px; padding: 25px 0 34px; border-bottom: 1px solid var(--stadium-line); margin-bottom: 30px; overflow: hidden; }
+.hero { composes: hero from '../../components/stadium-motion.module.css'; display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 372px); align-items: center; gap: clamp(20px, 4vw, 56px); padding: 18px 0 25px; border-bottom: 1px solid var(--stadium-line); margin-bottom: 25px; }
 .heroCopy { position: relative; z-index: 1; }
 .heroEyebrow { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; color: var(--stadium-muted); font-size: 10px; font-weight: 600; letter-spacing: 1.4px; margin-bottom: 19px; }
 .seasonPill { display: inline-block; color: var(--stadium-accent); border: 1px solid var(--stadium-line); border-radius: 4px; padding: 5px 8px; font-family: var(--font-geist-mono), monospace; white-space: nowrap; }
@@ -25,20 +25,14 @@
 .hero h1 > span { color: var(--stadium-accent); }
 .heroIntro { color: var(--stadium-muted); font-size: 14px; margin-top: 19px !important; }
 .heroIntro strong { color: var(--stadium-text); font-weight: 500; }
-.playerIdentity { display: flex; align-items: center; gap: 11px; margin-top: 24px; }
+.playerIdentity { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; margin-top: 24px; }
 .playerIdentity > div { min-width: 0; }
 .playerIdentity strong { display: block; font-size: 13px; font-weight: 550; }
 .playerIdentity > div > span { display: block; font-size: 12px; color: var(--stadium-muted); margin-top: 3px; }
 .playerAvatar { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; flex-shrink: 0; position: relative; overflow: hidden; border: 1px solid var(--stadium-line); border-radius: 50%; color: var(--stadium-accent); font-size: 13px; font-weight: 600; background: var(--stadium-raised); }
 .avatarImage { object-fit: cover; }
-.playerVisual { position: relative; width: 295px; height: 250px; flex-shrink: 0; margin-right: 30px; }
-.visualLabel { display: block; position: absolute; left: 13px; top: 3px; max-width: 270px; color: var(--stadium-muted); font: 10px var(--font-geist-mono), monospace; letter-spacing: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pitchMark { position: absolute; inset: 30px 0 15px; border: 1px solid var(--stadium-line); border-radius: 3px; transform: rotate(-7deg); }
-.pitchMark::before { content: ''; position: absolute; top: 57px; left: 110px; width: 70px; height: 70px; border: 1px solid var(--stadium-line); border-radius: 50%; }
-.pitchMark::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px solid var(--stadium-line); }
-.jersey { position: absolute; width: 185px; height: 205px; left: 60px; top: 20px; transform: rotate(-7deg); filter: drop-shadow(12px 15px 15px #0003); }
-.visualCaption { position: absolute; bottom: 0; left: 38px; color: var(--stadium-muted); font-size: 10px; font-weight: 600; letter-spacing: 2px; }
-.heroCrest { position: absolute; width: 38px; height: 38px; bottom: 17px; right: -8px; background: #f2f4f1; border-radius: 9px; transform: rotate(7deg); }
+.jerseyBadge { border: 1px solid #d5ea5844; border-radius: 6px; padding: 5px 7px; color: var(--stadium-accent); font: 600 11px var(--font-geist-mono), monospace; }
+.heroCrest { position: relative; flex-shrink: 0; width: 30px; height: 30px; background: #f2f4f1; border-radius: 6px; }
 .clubImage { object-fit: contain; padding: 5px; }
 .sectionToolbar { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 18px; }
 .sectionHeading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
@@ -211,9 +205,6 @@
   .secondaryStats .statCard { border-bottom: 1px solid var(--stadium-line); }
   .secondaryStats .statCard:nth-child(3) { border-right: 0; }
   .secondaryStats .statCard:nth-child(n+4) { border-bottom: 0; }
-  .playerVisual { margin-right: 10px; width: 240px; }
-  .pitchMark { inset-inline: 10px; }
-  .jersey { left: 30px; }
   .mainGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 15px; }
   .panel { padding: 20px; }
   .lastMatch .panelTitle { align-items: flex-start; flex-wrap: wrap; }
@@ -221,12 +212,9 @@
   .teamSummary { flex-direction: column; align-items: flex-start; }
 }
 @media (max-width: 750px) {
-  .hero { padding-top: 16px; gap: 0; }
+  .hero { grid-template-columns: minmax(0, 1fr); align-items: start; padding-top: 16px; gap: 18px; }
   .hero h1 { font-size: 46px; }
   .heroEyebrow > span:last-child { display: none; }
-  .playerVisual { width: 160px; height: 220px; margin-right: 0; }
-  .jersey { width: 140px; height: 165px; left: 10px; top: 35px; }
-  .visualLabel, .pitchMark, .visualCaption, .heroCrest { display: none; }
   .primaryStats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .secondaryStats .statCard { padding: 15px; }
   .secondaryStats .statCard h3, .secondaryStats .statSubtitle { font-size: 10px; }
@@ -251,8 +239,6 @@
   .heroIntro { font-size: 12px; max-width: 270px; line-height: 1.8; }
   .playerIdentity strong { font-size: 12px; }
   .playerIdentity > div > span { font-size: 11px; }
-  .playerVisual { position: absolute; right: -34px; top: 10px; width: 120px; height: 180px; opacity: .25; }
-  .jersey { width: 110px; height: 140px; left: 0; top: 0; }
   .sectionHeading { gap: 7px; }
   .sectionHeading h2 { font-size: 14px; }
   .sectionIndex { font-size: 10px; }

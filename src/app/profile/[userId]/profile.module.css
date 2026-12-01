@@ -5,33 +5,100 @@
 .back { display: inline-flex; align-items: center; gap: 10px; color: var(--stadium-muted); font-size: 12px; text-decoration: none; }
 .back > span { color: var(--stadium-accent); font-size: 18px; }
 .back:hover { color: var(--stadium-text); }
-.hero { composes: hero from '../../../components/stadium-motion.module.css'; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 50px; margin: 35px 0 30px; border-bottom: 1px solid var(--stadium-line); padding-bottom: 34px; }
+.hero { composes: hero from '../../../components/stadium-motion.module.css'; display: grid; align-items: center; gap: clamp(20px, 4vw, 56px); margin: 22px 0 24px; border-bottom: 1px solid var(--stadium-line); padding-bottom: 22px; }
+.hero[data-with-pitch] { grid-template-columns: minmax(0, 1fr) minmax(270px, 372px); }
+.hero[data-with-career] {
+  grid-template-columns: minmax(0, 1fr) minmax(160px, .47fr) minmax(280px, 372px);
+  grid-template-areas: 'identity career pitch';
+  gap: clamp(20px, 3vw, 42px);
+}
+.hero[data-with-career] .playerIdentity { grid-area: identity; min-width: 0; }
+.hero[data-with-career] .heroPitch { grid-area: pitch; min-width: 0; }
+.hero[data-with-career] .nameBlock h1 { font-size: clamp(32px, 3.4vw, 49px); }
+.careerStrip { grid-area: career; min-width: 0; }
+.careerStrip h2 { font-size: 15px; font-weight: 650; }
+.careerStops { list-style: none; padding: 0; margin: 10px 0 0; }
+.careerStop, .careerOmitted {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 9px;
+  min-height: 37px;
+  padding: 4px 0;
+}
+.careerStop:not(:first-child)::before, .careerStop:not(:last-child)::after {
+  position: absolute;
+  left: 12.5px;
+  border-left: 1px solid #53675b;
+  content: '';
+}
+.careerStop::before { top: 0; bottom: 50%; }
+.careerStop::after { top: 50%; bottom: 0; }
+.careerStop[data-gap]::before, .careerStop:has(+ :is([data-gap], .careerOmitted))::after { border-left-style: dashed; }
+.careerEmblem {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #4b6252;
+  border-radius: 6px;
+  background: #20342e;
+  color: #b7c9ba;
+  font: 600 11px var(--font-geist-mono), monospace;
+}
+.careerLogo { object-fit: contain; padding: 3px; }
+.careerStopLabel { min-width: 0; }
+.careerStopLabel strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.28;
+}
+.careerStopLabel span, .careerOmitted, .careerEmpty { color: var(--stadium-muted); font-size: 10px; }
+.careerStopLabel span { display: block; margin-top: 2px; }
+.careerStop[data-current] .careerEmblem { border-color: #d5ea5899; color: var(--stadium-accent); }
+.careerStop[data-current] strong { color: var(--stadium-accent); }
+.careerOmitted { min-height: 23px; }
+.careerOmitted span { text-align: center; }
+.careerStrip .careerEmpty { margin-top: 8px; }
+.careerLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+  padding: 5px 0;
+  color: var(--stadium-accent);
+  font-size: 11px;
+  text-underline-offset: 3px;
+}
+.careerLink:hover { text-decoration: underline; }
 .eyebrow { display: block; color: var(--stadium-muted); font-size: 9px; font-weight: 550; letter-spacing: 1.9px; line-height: 1.8; }
-.identityRow { display: flex; align-items: center; gap: 25px; margin-top: 28px; }
-.avatar { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 112px; height: 112px; background: #243931; border: 1px solid #6c8460; border-radius: 50%; color: var(--stadium-accent); font-size: 34px; font-weight: 600; letter-spacing: -1px; overflow: hidden; }
+.identityRow { display: flex; align-items: center; gap: 22px; }
+.avatar { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 96px; height: 96px; background: #243931; border: 1px solid #6c8460; border-radius: 50%; color: var(--stadium-accent); font-size: 34px; font-weight: 600; letter-spacing: -1px; overflow: hidden; }
 .avatarImage { object-fit: cover; }
 .nameBlock { min-width: 0; }
 .nameBlock h1 { font-size: clamp(34px, 4.5vw, 57px); letter-spacing: -2px; font-weight: 650; line-height: 1.1; overflow-wrap: anywhere; }
-.position { display: inline-flex; color: var(--stadium-accent); border: 1px solid #d5ea5844; background: #d5ea5808; font-size: 10px; font-weight: 600; padding: 5px 9px; border-radius: 5px; margin-top: 14px; }
-.clubLine { display: flex; align-items: center; gap: 13px; margin-top: 29px; }
+.position { display: inline-flex; color: var(--stadium-accent); border: 1px solid #d5ea5844; background: #d5ea5808; font-size: 10px; font-weight: 600; padding: 5px 9px; border-radius: 5px; }
+.clubLine { display: flex; align-items: center; gap: 13px; margin-top: 18px; }
 .crest { display: flex; align-items: center; justify-content: center; position: relative; width: 48px; height: 48px; flex-shrink: 0; background: #23352e; border-radius: 8px; border: 1px solid #3a5142; color: #b2c5ad; font-size: 23px; }
 .crestImage { object-fit: contain; padding: 6px; }
 .clubLine strong { display: block; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
 .clubLine div > span { display: block; color: var(--stadium-muted); font-size: 11px; margin-top: 5px; }
-.attributes { display: flex; flex-wrap: wrap; gap: 25px; margin-top: 25px !important; }
+.attributes { display: flex; flex-wrap: wrap; gap: 25px; margin-top: 18px !important; }
 .attributes > div { padding-right: 25px; border-right: 1px solid var(--stadium-line); }
 .attributes > div:last-child { border: 0; }
 .attributes dt { font-size: 10px; color: var(--stadium-muted); }
 .attributes dd { font-size: 13px; color: var(--stadium-text); margin-top: 6px; }
-.playerNumber { position: relative; display: flex; flex-direction: column; overflow: hidden; padding: 20px 25px; border: 1px solid #4a6351; border-radius: 11px; background: #1b2f2b; }
-.playerNumber::before { content: ''; position: absolute; width: 240px; height: 240px; border: 1px solid #49624c55; border-radius: 50%; right: -100px; top: 35px; pointer-events: none; }
-.playerNumber::after { content: ''; position: absolute; width: 1px; height: 400px; background: #49624c55; right: 70px; top: -40px; transform: rotate(32deg); }
-.numberHeading, .numberFooter { display: flex; justify-content: space-between; gap: 10px; font: 9px var(--font-geist-mono), monospace; color: #b0c2ac; letter-spacing: 1px; position: relative; z-index: 1; }
-.numberHeading > span:last-child { color: var(--stadium-accent); font-size: 20px; line-height: 1; }
-.number { position: relative; z-index: 1; font-size: 122px; line-height: 1.1; font-weight: 600; letter-spacing: -8px; color: var(--stadium-accent); margin-top: 10px; }
-.numberLabel { color: #b3c6ad; font: 8px var(--font-geist-mono), monospace; letter-spacing: 1.5px; margin-top: 3px; position: relative; z-index: 1; }
-.numberFooter { border-top: 1px solid #49624c; padding-top: 17px; margin-top: auto; line-height: 1.7; font-size: 8px; }
-.numberFooter > span:last-child { align-self: flex-end; }
+.identityBadges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px; }
+.playerNumber { display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 7px; border: 1px solid #607751; border-radius: 5px; background: #20362e; color: var(--stadium-accent); font: 650 14px var(--font-geist-mono), monospace; }
+.playerNumber small { color: #b3c6ad; font-size: 9px; }
 .tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--stadium-line); margin-bottom: 33px; }
 .tab { position: relative; color: var(--stadium-muted); font-size: 13px; font-weight: 550; padding: 0 2px 17px; text-decoration: none; }
 .tab[aria-current] { color: var(--stadium-accent); }
@@ -78,7 +145,27 @@
 .footer > strong > span { color: var(--stadium-accent); }
 .footer p { font-size: 11px; color: var(--stadium-muted); }
 .footer > span { margin-left: auto; color: var(--stadium-muted); font-size: 9px; letter-spacing: 1px; }
-@media (max-width: 1050px) { .hero { grid-template-columns: minmax(0, 1fr) 235px; gap: 30px; } .matchGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .number { font-size: 108px; } }
-@media (max-width: 760px) { .main { padding: 27px 24px 18px; } .hero { grid-template-columns: minmax(0, 1fr) 155px; gap: 23px; } .identityRow { gap: 17px; } .avatar { width: 80px; height: 80px; font-size: 26px; } .nameBlock h1 { font-size: 37px; letter-spacing: -1.3px; } .playerNumber { padding: 17px; } .number { font-size: 87px; letter-spacing: -5px; } .numberFooter { flex-direction: column; font-size: 7px; } .numberFooter > span:last-child { align-self: flex-start; } .attributes { gap: 15px; } .attributes > div { padding-right: 15px; } .progression { padding: 23px 20px 18px; } .chartIntro h2 { font-size: 21px; } }
-@media (max-width: 600px) { .main { padding: 25px 16px 16px; } .hero { grid-template-columns: minmax(0, 1fr); gap: 25px; margin-top: 28px; padding-bottom: 27px; } .identityRow { margin-top: 21px; } .nameBlock h1 { font-size: 35px; } .playerNumber { min-height: 0; display: grid; grid-template-columns: 1fr auto; gap: 6px 15px; padding: 16px 20px; } .numberHeading { grid-column: 1; align-items: center; } .numberHeading > span:last-child { display: none; } .number { grid-column: 2; grid-row: 1 / 4; font-size: 64px; margin: 0; align-self: center; line-height: 1; } .numberLabel { grid-column: 1; font-size: 8px; margin: 0; } .numberFooter { border: 0; padding: 0; margin-top: 9px; font-size: 8px; } .numberFooter br { display: none; } .numberFooter > span:last-child { display: none; } .attributes { justify-content: flex-start; gap: 19px; } .clubLine { margin-top: 25px; } .sectionHeading h2 { font-size: 20px; } .sectionHeading .eyebrow { font-size: 8px; letter-spacing: 1px; } .contextBadge { font-size: 9px; max-width: 95px; line-height: 1.7; } .matchGrid { grid-template-columns: minmax(0, 1fr); gap: 13px; } .matchCard { padding: 19px; } .footer { flex-wrap: wrap; gap: 12px; } .footer > span { display: none; } .chartIntro h2 { font-size: 20px; line-height: 1.4; } }
+@media (max-width: 1050px) { .matchGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .hero[data-with-pitch] { grid-template-columns: minmax(0, 1fr); gap: 16px; } .main { padding: 27px 24px 18px; } .identityRow { gap: 17px; } .avatar { width: 80px; height: 80px; font-size: 26px; } .nameBlock h1 { font-size: 37px; letter-spacing: -1.3px; } .attributes { gap: 15px; } .attributes > div { padding-right: 15px; } .progression { padding: 23px 20px 18px; } .chartIntro h2 { font-size: 21px; } }
+@media (max-width: 600px) { .main { padding: 25px 16px 16px; } .nameBlock h1 { font-size: 35px; } .attributes { justify-content: flex-start; gap: 19px; } .clubLine { margin-top: 14px; } .sectionHeading h2 { font-size: 20px; } .sectionHeading .eyebrow { font-size: 8px; letter-spacing: 1px; } .contextBadge { font-size: 9px; max-width: 95px; line-height: 1.7; } .matchGrid { grid-template-columns: minmax(0, 1fr); gap: 13px; } .matchCard { padding: 19px; } .footer { flex-wrap: wrap; gap: 12px; } .footer > span { display: none; } .chartIntro h2 { font-size: 20px; line-height: 1.4; } }
 @media (max-width: 360px) { .avatar { width: 67px; height: 67px; font-size: 23px; } .identityRow { gap: 13px; } .nameBlock h1 { font-size: 30px; } .attributes { gap: 14px; } .attributes > div { padding-right: 14px; } .attributes dd { font-size: 12px; } .progression { padding-inline: 17px; } }
+
+@media (min-width: 1001px) {
+  .careerStopLabel strong { font-size: 13px; }
+  .careerStopLabel span { font-size: 11px; }
+}
+@media (max-width: 1000px) {
+  .hero[data-with-career] {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+    grid-template-areas: 'identity pitch' 'career pitch';
+    gap: 16px 24px;
+  }
+}
+@media (max-width: 680px) {
+  .hero[data-with-career] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'identity' 'pitch' 'career';
+    gap: 16px;
+  }
+  .hero[data-with-career] .nameBlock h1 { font-size: clamp(30px, 8vw, 35px); }
+}

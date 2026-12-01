@@ -19,18 +19,19 @@ const profile = { id: PUBLIC_USER_ID, display_name: 'Synthetic Captain', avatar_
 const entry = { id: '30000000-0000-4000-8000-000000000001', player_id: PUBLIC_USER_ID, season_start: 1985, season_end: 1986, is_youth: true, is_free_agent: false, club: 'Synthetic Academy', category: 'U17', has_stats: true, matches_played: 10, goals: 0, assists: 2, yellow_cards: 1, red_cards: 0 }
 
 test('public player presentation keeps identity, athletic attributes and the exact public projection', async () => {
-  const { html, queries } = await renderServerPage('src/app/profile/[userId]/layout.tsx', { profile: { ...profile, email: 'private@fixture.invalid', secret_field: 'must-never-be-shown' } })
-  for (const text of [profile.display_name, profile.club, profile.category, profile.preferred_position, profile.foot_preference, '181 cm', '76 kg', 'NUMÉRO DE MAILLOT']) assert.ok(html.includes(text), text)
+  const { html, queries } = await renderServerPage('src/app/profile/[userId]/page.tsx', { profile: { ...profile, email: 'private@fixture.invalid', secret_field: 'must-never-be-shown' } })
+  for (const text of [profile.display_name, profile.club, profile.category, profile.preferred_position, profile.foot_preference, '181 cm', '76 kg', 'Numéro de maillot']) assert.ok(html.includes(text), text)
   assert.match(html, />8<\/span>/)
-  assert.match(html, /href="\/dashboard\/community"/)
+  const shell = await renderServerPage('src/app/profile/[userId]/layout.tsx')
+  assert.match(shell.html, /href="\/dashboard\/community"/)
   assert.doesNotMatch(html, /private@fixture|must-never-be-shown|<form|edit-match/)
   const target = queries.find(query => query.select !== 'display_name, avatar_url')
-  assert.equal(target.select, 'display_name, avatar_url, club, category, preferred_position, foot_preference, jersey_number, height, weight')
+  assert.equal(target.select, 'display_name, avatar_url, club, category, preferred_position, foot_preference, jersey_number, height, weight, rbfa_team_id')
   assert.deepEqual(target.filters, [{ method: 'eq', args: ['id', PUBLIC_USER_ID] }])
 })
 
 test('missing public attributes stay unknown without inventing a club, number or physical measurement', async () => {
-  const { html } = await renderServerPage('src/app/profile/[userId]/layout.tsx', { profile: { ...profile, avatar_url: null, club: null, category: null, preferred_position: null, jersey_number: null, foot_preference: null, height: null, weight: null } })
+  const { html } = await renderServerPage('src/app/profile/[userId]/page.tsx', { profile: { ...profile, avatar_url: null, club: null, category: null, preferred_position: null, jersey_number: null, foot_preference: null, height: null, weight: null } })
   assert.match(html, /Club non renseigné/)
   assert.match(html, /Catégorie non renseignée/)
   assert.match(html, /Poste non renseigné/)

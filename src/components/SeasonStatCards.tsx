@@ -1,15 +1,21 @@
 import StatCard from '@/app/dashboard/components/StatCard'
 import type { summarizeSeasonStats } from '@/utils/playerStats'
 import type { seasonPresentation } from '@/utils/seasonPresentation'
+import type { PositionSummary } from '@/utils/positionMap'
 import d from '@/app/dashboard/stade.module.css'
 
-export default function SeasonStatCards({ summary: t, known: k, secondaryClass = '' }: {
+export default function SeasonStatCards({ summary: t, known: k, positions, secondaryClass = '' }: {
   summary: ReturnType<typeof summarizeSeasonStats>
   known: ReturnType<typeof seasonPresentation>['known']
+  positions: PositionSummary
   secondaryClass?: string
 }) {
   const value = (known: boolean, total: number | string) => known ? total : '—'
   const subtitle = (known: boolean, text: string) => known ? text : 'Non communiqué'
+  const [leader] = positions.leaders
+  const positionKnown = k.position && positions.missingPosition === 0
+  const positionValue = leader ? positions.leaders.length > 1 ? 'Ex æquo' : leader.position : '—'
+  const positionSubtitle = leader ? `${leader.count} ${leader.count === 1 ? 'apparition' : 'apparitions'}` : 'Aucune participation'
   return <>
     <div className={d.primaryStats}>
       <StatCard title="Minutes jouées" value={value(k.minutes, t.totalMinutes)} subtitle={subtitle(k.minutes, '')} variant="stade" highlight />
@@ -21,7 +27,7 @@ export default function SeasonStatCards({ summary: t, known: k, secondaryClass =
       <StatCard title="Buts + passes décisives" value={value(k.ga, t.totalGA)} subtitle={subtitle(k.ga, `${t.totalGoals} ${t.totalGoals === 1 ? 'but' : 'buts'} | ${t.totalAssists} ${t.totalAssists === 1 ? 'passe décisive' : 'passes décisives'}`)} variant="stade" />
       <StatCard title="Victoires" value={value(k.wins, `${t.winRate}%`)} subtitle={subtitle(k.wins, `${t.totalWins} V en ${t.matchesPlayed} M`)} variant="stade" />
       <StatCard title="Homme du Match" value={value(k.motm, t.totalMotm)} subtitle={subtitle(k.motm, '')} variant="stade" />
-      <StatCard title="Poste le plus joué" value={value(k.position, t.favPosition)} subtitle={subtitle(k.position, `${t.maxPosCount} apparitions`)} variant="stade" />
+      <StatCard title="Poste le plus joué" value={value(positionKnown, positionValue)} subtitle={subtitle(positionKnown, positionSubtitle)} variant="stade" />
       <StatCard title="Discipline" value={value(k.discipline, t.totalYellows + t.totalReds)} subtitle={subtitle(k.discipline, `${t.totalYellows} 🟨 | ${t.totalReds} 🟥`)} variant="stade" />
     </div>
   </>

@@ -91,7 +91,7 @@ test('manual current-season career entries stay authoritative without duplicatio
   })
   assert.match(html, /Synthetic previous club/)
   assert.match(html, />11<\/span>/)
-  assert.doesNotMatch(html, /Synthetic current club|>7<\/span>/)
+  assert.doesNotMatch(html, /SAISON CALCULÉE|>7<\/span>/)
   assert.equal(html.match(/26\/27/g)?.length, 1)
 })
 
@@ -130,7 +130,7 @@ test('manual youth entry wins over an automatic senior row for the same season',
   })
   assert.match(html, /Parcours Jeune/)
   assert.match(html, /Synthetic previous club/)
-  assert.doesNotMatch(html, /Carrière Senior|Synthetic current club|>7<\/span>/)
+  assert.doesNotMatch(html, /Carrière Senior|SAISON CALCULÉE|>7<\/span>/)
   assert.equal(html.match(/26\/27/g)?.length, 1)
 })
 
@@ -142,7 +142,7 @@ test('manual senior entry wins over an automatic youth row for the same season',
   })
   assert.match(html, /Carrière Senior/)
   assert.match(html, /Synthetic previous club/)
-  assert.doesNotMatch(html, /Parcours Jeune|Synthetic youth club|>7<\/span>/)
+  assert.doesNotMatch(html, /Parcours Jeune|SAISON CALCULÉE|>7<\/span>/)
   assert.equal(html.match(/26\/27/g)?.length, 1)
 })
 
@@ -153,6 +153,6 @@ test('manual entries without communicated statistics are not replaced by automat
   })
   assert.match(html, /Synthetic previous club/)
   assert.match(html, /Non communiquées/)
-  assert.doesNotMatch(html, /Synthetic current club|>7<\/span>/)
+  assert.doesNotMatch(html, /SAISON CALCULÉE|>7<\/span>/)
   assert.equal(html.match(/26\/27/g)?.length, 1)
 })

@@ -80,7 +80,7 @@ test('current anonymous restrictions are preserved in the fixture; no profile ac
   for (const table of ['profiles', 'matches', 'statistics']) assert.deepEqual((await f.client.from(table).select('*')).data, [])
   assert.ok((await f.client.from('career_entries').select('*')).data.length > 0, 'career SELECT is currently public')
   await assert.rejects(f.render(noPlayer), /NOT_FOUND/)
-  await assert.rejects(renderServerPage('src/app/profile/[userId]/layout.tsx', { userId: noPlayer, client: f.client }), /NOT_FOUND/)
+  await assert.rejects(f.render(noPlayer, 'career/'), /NOT_FOUND/)
 })
 
 test('an absent identity remains a 404 while database errors remain technical failures', async t => {

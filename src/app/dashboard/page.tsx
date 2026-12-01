@@ -17,6 +17,8 @@ import { seasonPresentation } from '@/utils/seasonPresentation'
 import SeasonSelector from '@/components/SeasonSelector'
 import SeasonCareerContext from '@/components/SeasonCareerContext'
 import SeasonStatCards from '@/components/SeasonStatCards'
+import PositionMap from '@/components/PositionMap'
+import { summarizePositions } from '@/utils/positionMap'
 import PerformanceNavigation from './components/PerformanceNavigation'
 import { navigationSourceKey } from '@/utils/navigation'
 
@@ -60,6 +62,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
   const profile = playerProfile
   const summary = summarizeSeasonStats(includeUnreportedMatches(selection.seasonMatches, statsData), season, activeComps)
   const { matchesPlayed, totalMinutes, displayStats } = summary
+  const positions = summarizePositions(displayStats)
   const selectedMatches = selection.seasonMatches.filter(match => activeComps.some(comp => comp === match.competition_type))
   const presentation = seasonPresentation(summary, selectedMatches.length)
 
@@ -80,22 +83,11 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
               ? <Image src={profile.avatar_url} alt="" fill sizes="38px" className={s.avatarImage} />
               : profile.display_name.slice(0, 2).toUpperCase()}</span>
             <div><strong>{profile.club || 'Sans club renseigné'}</strong><span>{[profile.category, profile.preferred_position].filter(Boolean).join(' · ') || 'Profil à compléter'}</span></div>
+            {profile.jersey_number != null && <span className={s.jerseyBadge} title="Numéro de maillot">N° {profile.jersey_number}</span>}
+            {clubLogo && <span className={s.heroCrest}><Image src={clubLogo} alt="" fill sizes="30px" className={s.clubImage} /></span>}
           </div>
         </div>
-        <div className={s.playerVisual} aria-hidden="true">
-          <span className={s.visualLabel}>{profile.club || 'FOOTSTATS'}</span>
-          <div className={s.pitchMark} />
-          <svg className={s.jersey} viewBox="0 0 210 225" fill="none">
-            <path d="m65 20-45 26-15 45 40 16 13-26v127h94V81l13 26 40-16-15-45-45-26-24 14H89Z" fill="#213d35" stroke="#547364" strokeWidth="1.4" />
-            <path d="m65 20 24 14h32l24-14-13 31H78Z" fill="#547364" />
-            <path d="M94 51h22v157H94Z" fill="#d5ea58" opacity=".85" />
-            <path d="m20 46 38 35M190 46l-38 35M58 191h94" stroke="#547364" strokeWidth="2" />
-            <rect x="70" y="81" width="70" height="66" rx="6" fill="#213d35" />
-            <text x="105" y="132" textAnchor="middle" fill="#eaf1d4" fontSize="54" fontWeight="800" letterSpacing="-3">{profile.jersey_number ?? 'FS'}</text>
-          </svg>
-          {clubLogo && <span className={s.heroCrest}><Image src={clubLogo} alt="" fill sizes="38px" className={s.clubImage} /></span>}
-
-        </div>
+        <PositionMap key={`${seasonLabel}:${activeComps.join(',')}`} summary={positions} seasonLabel={seasonLabel} competitions={activeComps} />
       </header>
 
       <SeasonSelector seasons={selection.seasons} selected={season} currentYear={currentSeason.startYear} />
@@ -108,7 +100,7 @@ export default async function DashboardPage(props: { searchParams: Promise<{ com
           <Link href="/dashboard/add-match" className={s.primaryButton}><span aria-hidden="true">＋</span> Ajouter un match</Link>
         </div>
         <div className={s.filtersRow}><CompetitionFilter variant="stade" available={selection.availableComps} selected={activeComps} /><span className={s.filterHint}>Compétitions combinables · Saison {seasonLabel}</span></div>
-        <SeasonStatCards summary={summary} known={presentation.known} />
+        <SeasonStatCards summary={summary} known={presentation.known} positions={positions} />
         <p className={s.unknownNote}>Statistiques calculées uniquement à partir des matchs enregistrés dans FootStats.{presentation.incomplete && ' Certaines données sont non communiquées : les totaux concernés restent inconnus.'}</p>
       </section>
 

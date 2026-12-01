@@ -1,13 +1,14 @@
 // Invented local-only records. Never imported by the application.
 export const DEMO_PLAYER_ID = '10000000-0000-4000-8000-000000000001'
 
-export function createSeasonDemoData(year) {
+export function createSeasonDemoData(year, { continuousCareer = false } = {}) {
   const matches = [], statistics = []
+  const positions = ['AG', 'MOC', 'AC', 'Ailier G', 'AG', 'MOC', 'AG', '9', null, 'AG', 'MOC', 'MC', 'AD', 'MOC', 'AD', 'MC', 'MDC', 'AD']
   const add = (date, competition, index, previous = false) => {
     const id = `20000000-0000-4000-8000-${String(index).padStart(12, '0')}`
     const bench = index === 5
     matches.push({ id, player_id: DEMO_PLAYER_ID, match_date: date, opponent: ['Racing des Rives', 'Union du Parc', 'Étoile du Canal', 'Athlétique des Prés'][index % 4] + ' (fictif)', competition_type: competition, team_score: [2, 0, 1, 3][index % 4], opponent_score: [1, 2, 1, 0][index % 4] })
-    statistics.push({ id, match_id: id, player_id: DEMO_PLAYER_ID, has_played: !bench, minutes_played: bench ? 0 : previous ? 45 + (index % 4) * 10 : [90, 75, 60, 30][index % 4], goals: bench ? 0 : index % (previous ? 5 : 3) === 0 ? 1 : 0, assists: bench ? 0 : index % (previous ? 4 : 3) === 1 ? 1 : 0, yellow_cards: bench ? 2 : index % 5 === 0 ? 1 : 0, red_cards: bench ? 1 : 0, is_motm: !bench && index % 6 === 0, position_played: bench ? null : index % 3 === 0 ? 'MOC' : 'MC' })
+    statistics.push({ id, match_id: id, player_id: DEMO_PLAYER_ID, has_played: !bench, minutes_played: bench ? 0 : previous ? 45 + (index % 4) * 10 : [90, 75, 60, 30][index % 4], goals: bench ? 0 : index % (previous ? 5 : 3) === 0 ? 1 : 0, assists: bench ? 0 : index % (previous ? 4 : 3) === 1 ? 1 : 0, yellow_cards: bench ? 2 : index % 5 === 0 ? 1 : 0, red_cards: bench ? 1 : 0, is_motm: !bench && index % 6 === 0, position_played: bench ? null : previous ? (index % 3 === 0 ? 'MOC' : 'MC') : positions[index - 1] })
   }
   for (let i = 0; i < 18; i++) add(`${year}-${String(7 + Math.floor(i / 5)).padStart(2, '0')}-${String(1 + (i % 5) * 5).padStart(2, '0')}`, ['LEAGUE', 'CUP', 'FRIENDLY'][i % 3], i + 1)
   for (let i = 0; i < 8; i++) add(`${year - 1}-${i < 4 ? '09' : '10'}-${String(2 + (i % 4) * 6).padStart(2, '0')}`, i % 2 ? 'FRIENDLY' : 'LEAGUE', i + 101, true)
@@ -17,6 +18,7 @@ export function createSeasonDemoData(year) {
     profiles: [{ id: DEMO_PLAYER_ID, display_name: 'Alex Terrain · Joueur fictif', club: 'Sporting des Étoiles (fictif)', category: 'P3', jersey_number: 8, preferred_position: 'MC', rbfa_team_id: '123456', avatar_url: null, foot_preference: 'Droitier', height: 180, weight: 74 }],
     matches, statistics,
     career_entries: [
+      ...(continuousCareer ? [entry(year - 1, {})] : []),
       entry(year - 2, { has_stats: true, matches_played: 28, goals: 6, assists: 9, yellow_cards: 3, red_cards: 0 }),
       entry(year - 3, { club: 'Union des Premiers Terrains (fictif)', matches_played: 0, goals: 0, assists: 0, yellow_cards: 0, red_cards: 0 }),
       entry(year - 4, { club: null, category: null, is_free_agent: true }),

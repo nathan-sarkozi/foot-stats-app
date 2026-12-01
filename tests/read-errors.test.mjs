@@ -5,7 +5,6 @@ import { renderServerPage } from './helpers/render-server-page.mjs'
 // Offline rendering of the real public pages. Database failures and missing
 // rows are separate synthetic responses; no network or environment loading.
 const publicPages = [
-  'src/app/profile/[userId]/layout.tsx',
   'src/app/profile/[userId]/page.tsx',
   'src/app/profile/[userId]/career/page.tsx',
 ]
@@ -49,8 +48,7 @@ for (const page of publicPages) {
     assert.equal(targetQueries.length, 1)
     assert.equal(targetQueries[0].singleRow, 'maybeSingle')
     assert.doesNotMatch(html, /NOT_FOUND|synthetic database detail/)
-    if (page.endsWith('/layout.tsx')) assert.match(html, /Synthetic child content/)
-    else if (page.endsWith('/career/page.tsx')) assert.match(html, /Synthetic club/)
+    if (page.endsWith('/career/page.tsx')) assert.match(html, /Synthetic club/)
     else assert.match(html, /Aucun match enregistré/)
   })
 }
@@ -80,6 +78,6 @@ test('an absent visitor profile does not hide an existing public profile', async
 
 test('an anonymous visitor can still render an existing public profile layout', async () => {
   const { html, queries } = await renderServerPage('src/app/profile/[userId]/layout.tsx', { user: null })
-  assert.match(html, /Synthetic player/)
-  assert.equal(queries.filter(query => query.table === 'profiles').length, 1)
+  assert.match(html, /Synthetic child content/)
+  assert.equal(queries.filter(query => query.table === 'profiles').length, 0)
 })

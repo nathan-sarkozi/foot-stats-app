@@ -1,0 +1,95 @@
+.card {
+  width: 100%;
+  max-width: 372px;
+  min-width: 0;
+  padding: clamp(12px, 2vw, 18px);
+  border: 1px solid var(--stadium-line);
+  border-radius: 12px;
+  background: var(--stadium-surface);
+}
+
+.heading { display: grid; gap: 4px; padding-bottom: 12px; }
+.heading h2 { font-size: 15px; font-weight: 650; letter-spacing: -.02em; }
+.heading p, .note, .empty { color: var(--stadium-muted); font-size: 11px; line-height: 1.5; }
+
+.pitch {
+  position: relative;
+  aspect-ratio: 9 / 7;
+  border: 1px solid #3b5547;
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 50% 20%, #8aa96216, transparent 70%),
+    repeating-linear-gradient(#203b31 0 12.5%, #1c342c 12.5% 25%);
+}
+
+.lines { position: absolute; inset: 0; width: 100%; height: 100%; stroke: #b6caa561; pointer-events: none; }
+.spots { stroke-width: 3px; stroke-linecap: round; }
+
+.marker {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 14.5%;
+  min-height: 24px;
+  border: 0;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.marker > span {
+  display: grid;
+  place-items: center;
+  width: var(--marker-size);
+  height: min(var(--marker-size), 100%);
+  border: 1px solid #b8ca7580;
+  border-radius: 50%;
+  background: #a0b668;
+  background: color-mix(in srgb, #d5ea58 var(--strength), #728a54);
+  color: #111820;
+  font: 750 11px/1 var(--font-geist-mono), monospace;
+  transition: box-shadow 140ms ease, filter 140ms ease;
+}
+
+.marker[data-leader='true'] > span { box-shadow: 0 0 0 2px #1a2e25, 0 0 0 3px #d5ea58, 0 0 16px #d5ea5842; }
+.marker:hover > span, .marker[aria-pressed='true'] > span { filter: brightness(1.13); }
+.pitch .marker:focus-visible { z-index: 1; outline: 2px solid #f2f4f1; outline-offset: 0; }
+
+.info {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 51px;
+  margin-top: 7px;
+}
+
+.overview { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.overview strong { color: var(--stadium-accent); font: 700 14px/1.3 var(--font-geist-mono), monospace; }
+.overview span { color: var(--stadium-muted); font-size: 11px; }
+.tooltip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 1px solid #d5ea5855;
+  border-radius: 7px;
+  background: #16231e;
+  color: var(--stadium-text);
+  font-size: 12px;
+  line-height: 1.25;
+}
+.tooltip span { color: #d5ea58; font-variant-numeric: tabular-nums; }
+.card .note { margin-top: 3px; }
+.card .empty { margin-top: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .marker > span { transition: none; }
+}

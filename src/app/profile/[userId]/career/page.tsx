@@ -3,9 +3,11 @@ import { notFound } from 'next/navigation'
 import Image from 'next/image'
 import { getClubLogo } from '@/utils/getClubLogo'
 import { getCurrentSeason, summarizeSeasonStats } from '@/utils/playerStats'
+import { composePublicCareer, currentPublicCareerSeason } from '@/utils/publicCareer'
 import { checkReadError, resourceIdSchema } from '@/utils/readErrors'
 import type { Tables } from '@/types/supabase'
 import s from './career.module.css'
+import ProfileHeader, { PUBLIC_PLAYER_FIELDS } from '../components/ProfileHeader'
 
 type CareerEntry = Pick<Tables<'career_entries'>,
   | 'id' | 'season_start' | 'season_end' | 'is_free_agent' | 'club'
@@ -20,7 +22,7 @@ export default async function CareerPage(props: { params: Promise<{ userId: stri
   if (!resourceIdSchema.safeParse(targetUserId).success) return notFound()
   const supabase = await createClient()
 
-  const { data: profile, error: profileError } = await supabase.from('profiles').select('club, category').eq('id', targetUserId).maybeSingle()
+  const { data: profile, error: profileError } = await supabase.from('profiles').select(PUBLIC_PLAYER_FIELDS).eq('id', targetUserId).maybeSingle()
 
   checkReadError(profileError, 'Lecture du profil de carrière')
   if (!profile) return notFound()
@@ -51,35 +53,20 @@ export default async function CareerPage(props: { params: Promise<{ userId: stri
 
   const totals = summarizeSeasonStats(currentStats ?? [], season)
 
-  const isYouthCategory = profile?.category ? /U\d{1,2}/i.test(profile.category) : false
-  
   const currentEntry: CareerEntry = {
-    id: 'current',
-    season_start: season.startYear,
-    season_end: season.endYear,
-    is_free_agent: !profile?.club,
-    club: profile?.club || null,
-    category: profile?.category || null,
-    is_youth: isYouthCategory,
-    is_verified: true,
+    ...currentPublicCareerSeason(profile, season),
     has_stats: !statsError,
     matches_played: totals.matchesPlayed,
     goals: totals.totalGoals,
     assists: totals.totalAssists,
     yellow_cards: totals.totalYellows,
-    red_cards: totals.totalReds,
-    is_current: true
+    red_cards: totals.totalReds
   }
 
   const seniorCareer: CareerEntry[] = []
   const youthCareer: CareerEntry[] = []
 
-  if (!careerEntries.find(c => c.season_start === season.startYear)) {
-    if (isYouthCategory) youthCareer.push(currentEntry)
-    else seniorCareer.push(currentEntry)
-  }
-
-  for (const entry of careerEntries) {
+  for (const entry of composePublicCareer<CareerEntry>(careerEntries, currentEntry)) {
     if (entry.is_youth) youthCareer.push(entry)
     else seniorCareer.push(entry)
   }
@@ -104,10 +91,13 @@ export default async function CareerPage(props: { params: Promise<{ userId: stri
     </section>
   }
 
-  return <div className={s.career}>
-    <header className={s.intro}><div><h2>Carrière</h2></div><span className={s.introMark} aria-hidden="true">↗</span></header>
-    {statsError && <p role="alert" className={s.error}>Impossible de charger les statistiques de la saison actuelle. Réessayez plus tard.</p>}
-    {seniorCareer.length === 0 && youthCareer.length === 0 ? <div className={s.empty}>Pas de données historiques disponibles pour ce joueur.</div> : <>{renderTimeline(seniorCareer, 'Carrière Senior')}{renderTimeline(youthCareer, 'Parcours Jeune')}</>}
-    <p className={s.note}>Les saisons renseignées sont conservées en priorité. « — » signifie non renseigné ; 0 indique une valeur connue.</p>
-  </div>
+  return <>
+    <ProfileHeader profile={profile} userId={targetUserId} />
+    <div className={s.career}>
+      <header className={s.intro}><div><h2>Carrière</h2></div><span className={s.introMark} aria-hidden="true">↗</span></header>
+      {statsError && <p role="alert" className={s.error}>Impossible de charger les statistiques de la saison actuelle. Réessayez plus tard.</p>}
+      {seniorCareer.length === 0 && youthCareer.length === 0 ? <div className={s.empty}>Pas de données historiques disponibles pour ce joueur.</div> : <>{renderTimeline(seniorCareer, 'Carrière Senior')}{renderTimeline(youthCareer, 'Parcours Jeune')}</>}
+      <p className={s.note}>Les saisons renseignées sont conservées en priorité. « — » signifie non renseigné ; 0 indique une valeur connue.</p>
+    </div>
+  </>
 }
