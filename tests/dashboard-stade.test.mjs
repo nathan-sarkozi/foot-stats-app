@@ -30,7 +30,7 @@ test('all eight existing metrics and subtitles match the unchanged season summar
   const totals = summarizeSeasonStats(rows, season)
   const { cards, charts, queries } = await renderServerPage('src/app/dashboard/page.tsx', { statistics: rows })
   const expected = [
-    ['Matchs joués', totals.matchesPlayed, `${totals.totalMinutes} min cumulées`],
+    ['Matchs joués', totals.matchesPlayed, ''],
     ['Buts + passes décisives', totals.totalGA, `${totals.totalGoals} ${totals.totalGoals === 1 ? 'but' : 'buts'} | ${totals.totalAssists} ${totals.totalAssists === 1 ? 'passe décisive' : 'passes décisives'}`],
     ['Buts', totals.totalGoals, totals.goalSubtitle],
     ['Passes décisives', totals.totalAssists, `${totals.assistsPerMatch} par match`],
@@ -45,18 +45,19 @@ test('all eight existing metrics and subtitles match the unchanged season summar
   assert.deepEqual(queries.map(q => q.table), ['profiles', 'matches', 'career_entries', 'statistics'], 'season options load owner-scoped matches and manual career metadata')
 })
 
-test('long history remains complete and latest recorded match can be a non-participation', async () => {
+test('match history is paginated, with non-participation sanctions visible on the latest row', async () => {
   const rows = Array.from({ length: 45 }, (_, i) => row(`history-${i}`, {}, { match_date: `2026-09-${String(i % 28 + 1).padStart(2, '0')}` }))
-  rows.push(row('latest-bench', { has_played: false, yellow_cards: 1, red_cards: 1, minutes_played: 0, goals: 0, assists: 0 }, { match_date: '2026-10-20' }))
-  const { html } = await renderServerPage('src/app/dashboard/page.tsx', { statistics: rows })
-  assert.match(html, /Historique des matchs \(46\)/)
-  for (const stat of rows) assert.ok(html.includes(`href="/dashboard/edit-match/${stat.matches.id}"`))
-  const latest = html.indexOf('data-match-id="latest-bench"')
-  assert.ok(latest > 0 && latest < html.indexOf('data-match-id="history-'), 'latest is featured before history')
-  assert.match(html, /N’a pas joué/)
-  assert.match(html, /🟨<\/span> 1/)
-  assert.match(html, /🟥<\/span> 1/)
-  assert.match(html, /href="\/dashboard\/add-match"/)
+  rows.push(row('latest-bench', { has_played: false, yellow_cards: 1, red_cards: 1 }, { match_date: '2026-10-20' }))
+  const dashboard = await renderServerPage('src/app/dashboard/page.tsx', { statistics: rows })
+  assert.doesNotMatch(dashboard.html, /data-match-id|Dernier match renseigné|À retenir/)
+  assert.match(dashboard.html, /href="\/dashboard\/matches\?season=/)
+  const pages = await Promise.all([1, 2, 3, 4].map(page => renderServerPage('src/app/dashboard/matches/page.tsx', { statistics: rows, searchParams: { page: String(page) } })))
+  assert.deepEqual(pages.map(page => [...page.html.matchAll(/data-match-id=/g)].length), [15, 15, 15, 1])
+  for (const stat of rows) assert.equal(pages.filter(page => page.html.includes(`data-match-id="${stat.matches.id}"`)).length, 1)
+  assert.match(pages[0].html, /N’a pas joué/)
+  assert.match(pages[0].html, /🟨<\/span> 1/)
+  assert.match(pages[0].html, /🟥<\/span> 1/)
+  assert.match(pages[0].html, /page=2/)
 })
 
 test('unknown individual fields and score stay unknown while known zeroes stay visible', () => {
@@ -86,10 +87,7 @@ test('match summaries name assists explicitly with singular, plural, known zero 
 test('empty, missing identity and read failures have useful states instead of invented fixtures', async () => {
   const profile = { display_name: 'Fixture player', rbfa_team_id: null, club: null, category: null, preferred_position: null, jersey_number: null, avatar_url: null }
   const { html } = await renderServerPage('src/app/dashboard/page.tsx', { profile })
-  assert.match(html, /Sans club renseigné/)
-  assert.match(html, /Profil à compléter/)
-  assert.match(html, /Aucun match enregistré dans FootStats/)
-  assert.match(html, /SAISON 2026–27/)
+  assert.match(html, /Aucun match enregistré pour cette sélection/)
   assert.doesNotMatch(html, /Alex Martin|Union des Prés|900|undefined|NaN/)
   const error = await renderServerPage('src/app/dashboard/page.tsx', { statisticsError: { code: 'FAILURE', message: 'Synthetic failure' } })
   assert.match(error.html, /role="alert"/)

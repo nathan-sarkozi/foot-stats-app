@@ -51,6 +51,7 @@ export default function CompetitionFilter({ variant = 'default', available = [..
     }
 
     const params = new URLSearchParams(searchParams.toString())
+    params.delete('page')
     if (newComps.length === available.length) {
       params.delete('comps')
     } else {

@@ -2,17 +2,17 @@ import { COMPETITIONS, type Competition } from './competitionFilters'
 
 export const PERFORMANCE_DESTINATIONS = [
   { id: 'dashboard', path: '/dashboard', label: 'Vue d’ensemble', mobileLabel: 'Stats', icon: 'grid' },
-  { id: 'records', path: '/dashboard/records', label: 'Mes records', mobileLabel: 'Records', icon: 'award' },
-  { id: 'review', path: '/dashboard/season-review', label: 'Mon bilan de saison', mobileLabel: 'Bilan', icon: 'chart' },
-  { id: 'goals', path: '/dashboard/goals', label: 'Mes objectifs', mobileLabel: 'Objectifs', icon: 'target' },
+  { id: 'matches', path: '/dashboard/matches', label: 'Mes matchs', mobileLabel: 'Matchs', icon: 'calendar' },
+  { id: 'compare', path: '/dashboard/compare', label: 'Comparer', mobileLabel: 'Comparer', icon: 'chart' },
+  { id: 'records', path: '/dashboard/records', label: 'Records', mobileLabel: 'Records', icon: 'award' },
+  { id: 'goals', path: '/dashboard/goals', label: 'Objectifs', mobileLabel: 'Objectifs', icon: 'target' },
 ] as const
 
 export type PerformanceDestination = typeof PERFORMANCE_DESTINATIONS[number]['id']
-export type NavigationDestination = PerformanceDestination | 'history' | 'career' | 'community' | 'profile' | 'settings' | 'add'
+export type NavigationDestination = PerformanceDestination | 'career' | 'community' | 'profile' | 'settings' | 'add'
 export type NavigationLinks = Record<NavigationDestination, string>
 
 export const SECONDARY_DESTINATIONS = [
-  { id: 'history', path: '/dashboard', label: 'Historique des matchs', icon: 'calendar', group: 'match' },
   { id: 'career', path: '/dashboard/career', label: 'Ma carrière', icon: 'route', group: 'journey' },
   { id: 'community', path: '/dashboard/community', label: 'Communauté', icon: 'users', group: 'collective' },
   { id: 'profile', path: '/profile', label: 'Mon profil public', icon: 'profile', group: 'account' },
@@ -29,6 +29,7 @@ export type NavigationScope = {
   filteredCompetitions?: readonly Competition[]
   availableCompetitions?: readonly Competition[]
   comparisonYear?: number
+  comparisonCompetitions?: readonly Competition[]
 }
 
 const validYear = (value: number) => Number.isInteger(value) && value >= 1 && value <= 9998
@@ -45,21 +46,26 @@ export function buildNavigationLinks(scope: NavigationScope, userId: string): Na
   const query = (selected: number) => new URLSearchParams({ season: `${selected}-${selected + 1}` })
   const common = query(year)
   if (filtered.length > 0 && filtered.length < available.length) common.set('comps', filtered.join(','))
-  const review = new URLSearchParams(common)
-  if (scope.comparisonYear !== undefined && validYear(scope.comparisonYear) && regular.includes(scope.comparisonYear) && scope.comparisonYear !== year) {
-    review.set('compare', `${scope.comparisonYear}-${scope.comparisonYear + 1}`)
+  const compare = new URLSearchParams(common)
+  if (scope.comparisonCompetitions) {
+    const shared = scope.comparisonCompetitions.filter(comp => requested.includes(comp))
+    if (shared.length > 0) compare.set('comps', shared.join(','))
   }
-  const records = new URLSearchParams()
+  if (scope.comparisonYear !== undefined && validYear(scope.comparisonYear) && regular.includes(scope.comparisonYear) && scope.comparisonYear !== year) {
+    compare.set('compare', `${scope.comparisonYear}-${scope.comparisonYear + 1}`)
+  }
+  const records = query(year)
+  const goals = new URLSearchParams(seasonal === year ? common : query(seasonal))
   if (requested.length > 0 && requested.length < COMPETITIONS.length) records.set('comps', requested.join(','))
   const dashboard = `/dashboard?${common}`
   return {
     dashboard,
-    records: `/dashboard/records${records.size ? `?${records}` : ''}`,
-    review: `/dashboard/season-review?${review}`,
-    goals: `/dashboard/goals?${query(seasonal)}`,
-    history: `${dashboard}#match-history`,
+    records: `/dashboard/records?${records}`,
+    compare: `/dashboard/compare?${compare}`,
+    goals: `/dashboard/goals?${goals}`,
+    matches: `/dashboard/matches?${common}`,
     career: '/dashboard/career', community: '/dashboard/community', settings: '/dashboard/settings',
-    profile: `/profile/${encodeURIComponent(userId)}`, add: '/dashboard/add-match',
+    profile: `/profile/${encodeURIComponent(userId)}`, add: scope.seasonYear === undefined ? '/dashboard/add-match' : `/dashboard/add-match?${common}`,
   }
 }
 
@@ -68,7 +74,7 @@ export function isPerformancePage(pathname: string) {
 }
 
 export function activePerformance(pathname: string): PerformanceDestination | null {
-  if (pathname === '/dashboard/add-match' || pathname.startsWith('/dashboard/edit-match/')) return 'dashboard'
+  if (pathname === '/dashboard/add-match' || pathname.startsWith('/dashboard/edit-match/')) return 'matches'
   return PERFORMANCE_DESTINATIONS.find(destination => destination.path === pathname)?.id ?? null
 }
 
@@ -84,7 +90,7 @@ export function isDestinationActive(id: NavigationDestination, pathname: string,
 /** Only parameters understood by this page participate in registration. Extra
  * query parameters cannot invalidate it or be propagated to other screens. */
 export function navigationSourceKey(pathname: string, params: Record<string, unknown>) {
-  const keys = pathname === '/dashboard/records' ? ['comps'] : pathname === '/dashboard/goals' ? ['season'] : ['season', 'comps', ...(pathname === '/dashboard/season-review' ? ['compare'] : [])]
+  const keys = ['season', 'comps', ...(pathname === '/dashboard/compare' ? ['compare'] : [])]
   return JSON.stringify([pathname, ...keys.map(key => {
     const value = params[key]
     return value === undefined ? [] : Array.isArray(value) ? value.filter(item => typeof item === 'string') : typeof value === 'string' ? [value] : []

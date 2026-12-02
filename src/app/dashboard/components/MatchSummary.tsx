@@ -6,7 +6,7 @@ import s from '../stade.module.css'
 
 const labels: Record<string, string> = { LEAGUE: 'Championnat', CUP: 'Coupe', FRIENDLY: 'Amical' }
 
-export default function MatchSummary({ stat, featured = false }: { stat: MatchStatRecord; featured?: boolean }) {
+export default function MatchSummary({ stat, featured = false, historyQuery = '' }: { stat: MatchStatRecord; featured?: boolean; historyQuery?: string }) {
   const match = stat.matches
   const logo = getClubLogo(match.opponent)
   const date = new Date(`${match.match_date}T12:00:00Z`).toLocaleDateString('fr-BE', {
@@ -29,7 +29,7 @@ export default function MatchSummary({ stat, featured = false }: { stat: MatchSt
       <div className={s.clubMark} aria-hidden="true">{logo
         ? <Image src={logo} alt="" fill sizes={featured ? '64px' : '40px'} className={s.clubImage} />
         : <span>{match.opponent.slice(0, 1).toUpperCase()}</span>}</div>
-      <div className={s.opponent}><span>{featured ? 'FACE À' : labels[match.competition_type] ?? match.competition_type}</span><h3>{match.opponent}</h3></div>
+      <div className={s.opponent}>{featured && <span>Face à</span>}<h3>{match.opponent}</h3></div>
       <div className={s.matchScore} aria-label={`Score de ton équipe : ${match.team_score ?? 'inconnu'}. Adversaire : ${match.opponent_score ?? 'inconnu'}.`}>
         <strong>{value(match.team_score)}<span>–</span>{value(match.opponent_score)}</strong>
         {featured ? <small>TON ÉQUIPE · ADVERSAIRE</small> : <span className={s.resultBadge} data-outcome={outcome}>{result}</span>}
@@ -49,7 +49,7 @@ export default function MatchSummary({ stat, featured = false }: { stat: MatchSt
         <span><span aria-hidden="true">🟥</span> {value(stat.red_cards)}<span className={s.srOnly}> cartons rouges</span></span>
         <span>{stat.is_motm === true ? '🏆 Homme du Match' : stat.is_motm === null ? 'MOTM : —' : 'MOTM : non'}</span>
       </div>
-      <Link href={`/dashboard/edit-match/${match.id}`} className={s.matchLink} aria-label={`Consulter ou modifier le match contre ${match.opponent} du ${date}`}>
+      <Link href={`/dashboard/edit-match/${match.id}${historyQuery ? `?${historyQuery}` : ''}`} className={s.matchLink} aria-label={`Consulter ou modifier le match contre ${match.opponent} du ${date}`}>
         {featured ? 'Ouvrir la feuille de match' : 'Voir / modifier'} <span aria-hidden="true">↗</span>
       </Link>
     </div>

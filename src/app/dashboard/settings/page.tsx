@@ -33,7 +33,7 @@ export default async function SettingsPage(props: { searchParams: Promise<{ succ
 
   return <div className={s.page}>
     <Link href="/dashboard" className={s.back}><span aria-hidden="true">←</span> Retour au dashboard</Link>
-    <header className={s.hero}><div><h1>Paramètres du profil<span>.</span></h1></div></header>
+    <header className={s.hero}><div><h1>Paramètres du profil</h1></div></header>
     {searchParams?.success && <div role="status" className={`${ui.feedback} ${ui.feedbackSuccess}`}>{searchParams.success === 'avatar' ? 'Ta photo de profil a été mise à jour avec succès.' : 'Tes informations ont été enregistrées avec succès.'}</div>}
     <div className={s.settingsLayout}>
       <aside className={s.avatarAside}>

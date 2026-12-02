@@ -34,7 +34,7 @@ export default async function ProfileLayout(props: { children: React.ReactNode, 
     <main className={s.main}>
       <Link href="/dashboard/community" className={s.back}><span aria-hidden="true">←</span> Retour à la communauté</Link>
       {props.children}
-      <footer className={s.footer}><strong>footstats<span>.</span></strong><span>PROFIL DU JOUEUR</span></footer>
+
     </main>
   </div></NavigationProvider>
 }

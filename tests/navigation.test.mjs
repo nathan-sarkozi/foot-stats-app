@@ -19,66 +19,66 @@ const elements = (node, type) => !node || typeof node !== 'object' ? [] : [...((
 test('season links preserve validated history, scope competitions and isolate the comparison', () => {
   const links = model.buildNavigationLinks(scope, owner)
   assert.equal(links.dashboard, '/dashboard?season=2025-2026&comps=CUP')
-  assert.equal(links.review, '/dashboard/season-review?season=2025-2026&comps=CUP&compare=1985-1986')
-  assert.equal(links.goals, '/dashboard/goals?season=2025-2026')
-  assert.equal(links.records, '/dashboard/records?comps=CUP')
-  assert.equal(links.history, `${links.dashboard}#match-history`)
+  assert.equal(links.compare, '/dashboard/compare?season=2025-2026&comps=CUP&compare=1985-1986')
+  assert.equal(links.goals, '/dashboard/goals?season=2025-2026&comps=CUP')
+  assert.equal(links.records, '/dashboard/records?season=2025-2026&comps=CUP')
+  assert.equal(links.matches, '/dashboard/matches?season=2025-2026&comps=CUP')
   assert.equal(links.profile, '/profile/synthetic-player')
 })
 
 test('a default seasonal competition scope does not accidentally filter multisaison records', () => {
   const links = model.buildNavigationLinks({ ...scope, filteredCompetitions: undefined }, owner)
-  assert.equal(links.records, '/dashboard/records')
+  assert.equal(links.records, '/dashboard/records?season=2025-2026')
   assert.equal(links.dashboard, '/dashboard?season=2025-2026')
 })
 
 test('a records filter unavailable in the current season never produces an empty season filter', () => {
   const links = model.buildNavigationLinks({ ...scope, seasonYear: undefined, filteredCompetitions: ['CUP'], availableCompetitions: ['LEAGUE'] }, owner)
   assert.equal(links.dashboard, '/dashboard?season=2026-2027')
-  assert.equal(links.records, '/dashboard/records?comps=CUP')
+  assert.equal(links.records, '/dashboard/records?season=2026-2027&comps=CUP')
 })
 
 test('goal-only seasons remain private while known manual career seasons stay navigable', () => {
   const links = model.buildNavigationLinks({ ...scope, seasonYear: 2027, seasonYears: [2027, 2026, 1985], regularSeasonYears: [2026, 1985] }, owner)
   assert.equal(links.goals, '/dashboard/goals?season=2027-2028')
   assert.equal(new URL(links.dashboard, 'https://local.invalid').searchParams.get('season'), '2026-2027')
-  assert.equal(new URL(links.review, 'https://local.invalid').searchParams.get('season'), '2026-2027')
-  assert.equal(model.buildNavigationLinks({ ...scope, seasonYear: 1985 }, owner).goals, '/dashboard/goals?season=1985-1986')
+  assert.equal(new URL(links.compare, 'https://local.invalid').searchParams.get('season'), '2026-2027')
+  assert.equal(model.buildNavigationLinks({ ...scope, seasonYear: 1985 }, owner).goals, '/dashboard/goals?season=1985-1986&comps=CUP')
 })
 
 test('invalid seasons, self comparisons, invalid competition values and foreign query values are not propagated', () => {
   const links = model.buildNavigationLinks({ ...scope, seasonYear: 99999, comparisonYear: 2026, filteredCompetitions: ['INVALID'] }, 'a/b')
   assert.equal(links.dashboard, '/dashboard?season=2026-2027')
-  assert.equal(links.review, '/dashboard/season-review?season=2026-2027')
+  assert.equal(links.compare, '/dashboard/compare?season=2026-2027')
   assert.equal(links.profile, '/profile/a%2Fb')
   const key = model.navigationSourceKey('/dashboard/goals', { season: ['2025-2026'], comps: 'CUP', demo: 'full' })
-  assert.equal(key, model.navigationSourceKey('/dashboard/goals', { season: '2025-2026' }))
+  assert.equal(key, model.navigationSourceKey('/dashboard/goals', { season: '2025-2026', comps: 'CUP' }))
   assert.notEqual(key, model.navigationSourceKey('/dashboard/goals', { season: ['2025-2026', '2026-2027'] }))
-  assert.equal(model.navigationSourceKey('/dashboard/records', { season: '1985-1986' }), model.navigationSourceKey('/dashboard/records', {}))
+  assert.notEqual(model.navigationSourceKey('/dashboard/records', { season: '1985-1986' }), model.navigationSourceKey('/dashboard/records', {}))
 })
 
 test('direct links and child pages activate only the intended performance destination', () => {
-  for (const [path, active] of [['/dashboard', 'dashboard'], ['/dashboard/add-match', 'dashboard'], ['/dashboard/edit-match/id', 'dashboard'], ['/dashboard/records', 'records'], ['/dashboard/season-review', 'review'], ['/dashboard/goals', 'goals'], ['/dashboard/career/edit/id', null], ['/login', null], ['/profile/id', null]]) {
+  for (const [path, active] of [['/dashboard', 'dashboard'], ['/dashboard/add-match', 'matches'], ['/dashboard/edit-match/id', 'matches'], ['/dashboard/records', 'records'], ['/dashboard/compare', 'compare'], ['/dashboard/goals', 'goals'], ['/dashboard/career/edit/id', null], ['/login', null], ['/profile/id', null]]) {
     assert.equal(model.activePerformance(path), active)
   }
   assert.equal(model.isDestinationActive('career', '/dashboard/career/edit/id', owner), true)
   assert.equal(model.isDestinationActive('profile', `/profile/${owner}/career`, owner), true)
 })
 
-test('desktop performance navigation has four destinations and publishes exactly the validated scope', () => {
+test('desktop performance navigation has five destinations and publishes exactly the validated scope', () => {
   let registration
   const effects = []
   const Nav = loadUiModule('src/app/dashboard/components/PerformanceNavigation.tsx', {
     react: { ...React, useEffect: fn => effects.push(fn) }, 'next/link': link,
-    'next/navigation': { usePathname: () => '/dashboard/season-review' },
+    'next/navigation': { usePathname: () => '/dashboard/compare' },
     '@/utils/navigation': model, './NavigationIcon': component(icon),
     './NavigationProvider': { useNavigationRegistration: () => (key, value) => { registration = { key, value }; return () => { registration = null } } },
   }).default
   const tree = Nav({ userId: owner, sourceKey: 'validated-key', scope })
-  assert.equal(elements(tree, 'a').length, 4)
+  assert.equal(elements(tree, 'a').length, 5)
   const html = renderToStaticMarkup(tree)
   assert.match(html, /aria-label="Mes performances"/)
-  assert.match(html, /data-navigation="review"/)
+  assert.match(html, /data-navigation="compare"/)
   assert.equal(elements(tree, 'a').filter(node => node.props['aria-current']).length, 1)
   const cleanup = effects[0]()
   assert.equal(registration.key, 'validated-key')
@@ -111,15 +111,15 @@ function mobile(path = '/dashboard/goals') {
   return { tree, dialogNode, dialog, trigger, effects, listeners, media, mediaListeners, states, document, original, window, logout, get focused() { return focused } }
 }
 
-test('mobile has exactly five bottom destinations, grouped secondary links and the unchanged logout action', () => {
+test('mobile has five direct destinations and More, grouped secondary links and the unchanged logout action', () => {
   const view = mobile()
   const bottom = elements(view.tree, 'nav').find(node => node.props['aria-label'] === 'Navigation mobile')
-  assert.equal(elements(bottom, 'a').length, 4)
+  assert.equal(elements(bottom, 'a').length, 5)
   assert.equal(elements(bottom, 'button').length, 1)
-  assert.deepEqual(elements(bottom, 'a').map(node => node.props['data-navigation']), ['dashboard', 'records', 'review', 'goals'])
+  assert.deepEqual(elements(bottom, 'a').map(node => node.props['data-navigation']), ['dashboard', 'matches', 'compare', 'records', 'goals'])
   assert.equal(elements(bottom, 'a').find(node => node.props['aria-current']).props['data-navigation'], 'goals')
   const html = renderToStaticMarkup(view.tree)
-  for (const label of ['Historique des matchs', 'Ma carrière', 'Communauté', 'Mon profil public', 'Paramètres', 'Déconnexion', 'Ajouter un match']) assert.ok(html.includes(label))
+  for (const label of ['Mes matchs', 'Ma carrière', 'Communauté', 'Mon profil public', 'Paramètres', 'Déconnexion', 'Ajouter un match']) assert.ok(html.includes(label))
   assert.equal(elements(view.tree, 'form')[0].props.action, view.logout)
   assert.equal(view.trigger.props['aria-haspopup'], 'dialog')
 })
@@ -200,6 +200,7 @@ test('private tabs are hidden on mobile, safe-area spacing and reduced motion ar
   assert.match(css, /@media \(max-width: 1023px\)/)
   assert.match(css, /\.desktopLinks, \.account, \.performanceTabs \{ display: none/)
   assert.match(css, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/)
+  assert.match(css, /grid-template-columns: repeat\(6, minmax\(0, 1fr\)\)/)
   assert.match(css, /padding-bottom: calc\(90px \+ env\(safe-area-inset-bottom\)\)/)
   assert.match(css, /prefers-reduced-motion: reduce/)
 })
@@ -239,4 +240,21 @@ test('demo activation lives only in a disposable copy and production app sources
     const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
     assert.doesNotMatch(source, /x-footstats-demo|footstats-navigation-demo-visitor|fixtures\.json|NavigationPreviewSafety/)
   }
+})
+
+test('dashboard publishes its validated season and competition for the shared performance navigation', async () => {
+  const statistics = [{ has_played: true, minutes_played: 60, goals: 0, assists: 1, yellow_cards: 0, red_cards: 0, is_motm: false, position_played: 'MC', matches: { id: 'fixture', match_date: '2025-10-01', opponent: 'Fixture', competition_type: 'CUP', team_score: 2, opponent_score: 1 } }]
+  const { widgets } = await renderServerPage('src/app/dashboard/page.tsx', { statistics, searchParams: { season: '2025-2026', comps: 'CUP' } })
+  const scope = widgets.find(widget => widget.name === 'PerformanceNavigation').props.scope
+  const links = loadUiModule('src/utils/navigation.ts', { './competitionFilters': competitions }, { URLSearchParams }).buildNavigationLinks(scope, 'synthetic')
+  assert.equal(links.compare, '/dashboard/compare?season=2025-2026')
+  assert.equal(links.records, '/dashboard/records?season=2025-2026', 'all competitions available in this season are not an explicit records filter')
+})
+
+test('compare keeps a competition present only in season B without broadening the overview', () => {
+  const links = model.buildNavigationLinks({
+    ...scope, filteredCompetitions: ['CUP'], availableCompetitions: ['LEAGUE'], comparisonCompetitions: ['LEAGUE', 'CUP'],
+  }, owner)
+  assert.equal(links.dashboard, '/dashboard?season=2025-2026')
+  assert.match(links.compare, /comps=CUP/)
 })

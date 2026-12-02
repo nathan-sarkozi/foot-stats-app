@@ -46,7 +46,7 @@ test('header keeps primary destinations, own profile and unchanged logout action
 test('header identifies parent sections for direct and nested destinations',()=>{
   for(const [path,active] of [
     ['/dashboard','/dashboard'],['/dashboard/add-match','/dashboard'],['/dashboard/edit-match/id','/dashboard'],
-    ['/dashboard/records','/dashboard'],['/dashboard/goals','/dashboard'],['/dashboard/season-review','/dashboard'],
+    ['/dashboard/records','/dashboard'],['/dashboard/goals','/dashboard'],['/dashboard/compare','/dashboard'],['/dashboard/matches','/dashboard'],
     ['/dashboard/community','/dashboard/community'],['/profile/id','/dashboard/community'],['/profile/id/career','/dashboard/community'],
     ['/dashboard/career','/dashboard/career'],['/dashboard/career/edit/id','/dashboard/career'],['/dashboard/settings','/dashboard/settings'],
   ]) {

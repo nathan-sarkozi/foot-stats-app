@@ -70,18 +70,16 @@ export default function MobileNavigation({ userId }: { userId: string }) {
       </Link>)}
       <button type="button" ref={trigger} className={s.bottomItem} onClick={show} aria-label="Plus de destinations" aria-haspopup="dialog" aria-expanded={open} aria-controls={`${id}-panel`} aria-current={!activePerformance(pathname) ? 'location' : undefined} data-navigation="more"><NavigationIcon name="more" /><span>Plus</span></button>
     </nav>
-    <dialog ref={panel} id={`${id}-panel`} className={s.drawer} aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`} onCancel={event => { event.preventDefault(); close() }} onClose={() => { setOpen(false); unlockScroll(); if (restoreFocus.current) trigger.current?.focus() }} onClick={event => {
+    <dialog ref={panel} id={`${id}-panel`} className={s.drawer} aria-labelledby={`${id}-title`} onCancel={event => { event.preventDefault(); close() }} onClose={() => { setOpen(false); unlockScroll(); if (restoreFocus.current) trigger.current?.focus() }} onClick={event => {
       if (event.target !== event.currentTarget) return
       const box = event.currentTarget.getBoundingClientRect()
       if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) close()
     }}>
       <div className={s.drawerHeading}><div><h2 id={`${id}-title`}>Mon espace</h2></div><button type="button" onClick={() => close()} className={s.closeDrawer} aria-label="Fermer la navigation"><NavigationIcon name="close" /></button></div>
-      <p id={`${id}-description`} className={s.drawerDescription}>Matchs, carrière et compte.</p>
       <Link href={links.add} className={s.drawerAdd} onClick={() => close(false)}><NavigationIcon name="plus" />Ajouter un match</Link>
       <nav aria-label="Destinations complémentaires">
         {[
-          { id: 'match', title: 'LES RENCONTRES' }, { id: 'journey', title: 'MON PARCOURS' },
-          { id: 'collective', title: 'LE COLLECTIF' }, { id: 'account', title: 'MON COMPTE' },
+          { id: 'journey', title: 'Parcours' }, { id: 'collective', title: 'Communauté' }, { id: 'account', title: 'Compte' },
         ].map(group => <section key={group.id} className={s.drawerGroup}><h3>{group.title}</h3>{SECONDARY_DESTINATIONS.filter(destination => destination.group === group.id).map(destination => <Link key={destination.id} href={links[destination.id]} onClick={() => close(false)} className={s.drawerLink} aria-current={isDestinationActive(destination.id, pathname, userId) ? 'location' : undefined} data-navigation={destination.id}><NavigationIcon name={destination.icon} /><span>{destination.label}</span><span aria-hidden="true">↗</span></Link>)}</section>)}
       </nav>
       <form action={logout} className={s.drawerLogout}><button type="submit" onClick={() => close(false)}><NavigationIcon name="logout" size={18} />Déconnexion</button></form>

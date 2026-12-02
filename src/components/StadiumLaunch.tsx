@@ -44,10 +44,10 @@ export function StadiumLaunch() {
   return <div ref={element} className={s.launch} aria-hidden="true" data-stadium-launch="">
     <div className={s.launchLights} />
     <div className={s.launchContent}>
-      <span className={s.launchEyebrow}>LE JEU CONTINUE</span>
-      <div className={s.launchBrand}><FootStatsMark /><span>footstats<span>.</span></span></div>
+
+      <div className={s.launchBrand}><FootStatsMark /><span>footstats</span></div>
       <div className={s.launchPitch}><span /></div>
-      <span className={s.launchCaption}>TON FOOTBALL. TA PROGRESSION.</span>
+
       <span className={s.launchLine} />
     </div>
   </div>

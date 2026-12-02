@@ -112,20 +112,18 @@ test('all private data reads use the authenticated owner, with no foreign owner 
   assert.equal(result.calls[0].kind, 'auth')
   assert.equal(result.calls.length, 4)
   for (const call of result.calls.slice(1)) assert.equal(call.owner, owner)
-  assert.match(result.html, /OBJECTIFS PRIVÉS/)
-  assert.match(result.html, /Visible uniquement par toi/)
+  assert.match(result.html, /Objectifs privés/)
 })
 
-test('an inherited competition filter never changes an all-competition target or leaks into dashboard links', async () => {
+test('an inherited competition filter preserves all-competition calculations', async () => {
   const result = await page({
     goals: [goal('goals', { target: 10 })],
     rows: [row('league', { goals: 2 }), row('cup', { goals: 3 }, { competition_type: 'CUP' }), row('friendly', { goals: 4 }, { competition_type: 'FRIENDLY' })],
     params: { comps: ['LEAGUE', 'CUP'], season: '2026-2027' },
   })
   assert.match(result.html, /data-goal-value="">9<\/strong>/)
-  assert.match(result.html, /TOUTES COMPÉTITIONS/)
-  assert.match(result.html, /href="\/dashboard\?season=2026-2027"/)
-  assert.doesNotMatch(result.html, /href="[^\"]*comps=/)
+  assert.match(result.html, /Toutes compétitions/)
+  assert.doesNotMatch(result.html, /Compétitions incluses dans les statistiques/)
 })
 
 test('goal-only seasons remain selectable before and after deleting their last recorded match', async () => {
@@ -136,10 +134,9 @@ test('goal-only seasons remain selectable before and after deleting their last r
   const withoutMatch = await page({ goals: [historical], params: { season: '1985-1986' } })
   assert.equal(withoutMatch.selectors[0].selected.startYear, 1985)
   assert.deepEqual(plain(withoutMatch.selectors[0].seasons.map(season => season.startYear)), [2026, 1985])
-  assert.match(withoutMatch.html, /Aucun match saisi pour calculer la progression/)
+  assert.match(withoutMatch.html, /Aucun match saisi/)
   assert.match(withoutMatch.html, /data-goal-value="">—<\/strong>/)
   assert.doesNotMatch(withoutMatch.html, /Saison indisponible|data-goal-value="">0<\/strong>/)
-  assert.match(withoutMatch.html, /href="\/dashboard"/)
 })
 
 test('private goal seasons and targets never enter E1 dashboards or public profile season catalogues', async () => {
@@ -154,19 +151,20 @@ test('private goal seasons and targets never enter E1 dashboards or public profi
   }
 })
 
-test('goals selector supplies its scoped hint while every default selector keeps its existing E1 wording', async () => {
+test('goal season selection keeps an accessible label without redundant help text', async () => {
   const result = await page()
-  assert.equal(result.selectors[0].hint, 'Objectifs propres à chaque saison.')
-  assert.match(result.html, /Objectifs propres à chaque saison\./)
+  assert.equal(result.selectors[0].hint, undefined)
+  assert.doesNotMatch(result.html, /Objectifs propres à chaque saison/)
   const { Selector } = selectorModule()
   const html = renderToStaticMarkup(React.createElement(Selector, { seasons: [current], selected: current, currentYear: 2026 }))
-  assert.match(html, /Changer de saison réaffiche toutes ses compétitions\./)
+  assert.match(html, /class="sr-only"[^>]*>Saison<\/label>/)
+  assert.doesNotMatch(html, /Changer de saison réaffiche/)
 })
 
 test('a demo query cannot activate fixtures or bypass the real page auth and reads', async () => {
   const result = await page({ params: { demo: 'full' } })
   assert.equal(result.calls[0].kind, 'auth')
-  assert.match(result.html, /Définir mon premier objectif/)
+  assert.match(result.html, /Ajouter un objectif/)
   assert.doesNotMatch(result.html, /data-goal-id|DÉMONSTRATION|joueur fictif/)
   await assert.rejects(page({ anonymous: true, params: { demo: 'full' } }), /REDIRECT:\/login/)
 })
@@ -185,7 +183,7 @@ test('invalid, repeated or unavailable seasons safely fall back and display the 
   for (const season of ['not-a-season', '1980-1981', ['2026-2027']]) {
     const result = await page({ params: { season } })
     assert.equal(result.selectors[0].selected.startYear, 2026)
-    assert.match(result.html, /Saison indisponible : la saison actuelle est affichée/)
+    assert.match(result.html, /Saison indisponible. Saison actuelle affichée/)
   }
 })
 
@@ -214,7 +212,6 @@ test('goal cards distinguish exact zero, partial minimum, achieved, exceeded and
     assert.ok(bar.props['aria-valuetext'])
     if (scenario.kind === 'minimum') assert.match(bar.props['aria-valuetext'], /Au moins 4/)
     if (scenario.value === '18') {
-      assert.match(html, /120 %/)
       assert.match(bar.props['aria-valuetext'], /120 pour cent/)
     }
     if (scenario.now === undefined) assert.doesNotMatch(html, /aria-valuenow=/)
@@ -226,8 +223,7 @@ test('confirmed partial evidence reaching a goal is labelled honestly without cl
   const progress = model.buildGoalProgression(seasonReview, 'goals', 15)
   const html = renderToStaticMarkup(React.createElement(Card, { goal: goal(), metric: 'goals', progress, index: 0 }))
   assert.match(html, /CIBLE CONFIRMÉE/)
-  assert.match(html, /Objectif atteint sur les données confirmées/)
-  assert.match(html, /Le total reste incomplet/)
+  assert.match(html, /Au moins/)
 })
 
 test('a rounded minimum percentage never overstates confirmed progress visually or in accessible text', () => {
@@ -235,7 +231,6 @@ test('a rounded minimum percentage never overstates confirmed progress visually 
   const progress = model.buildGoalProgression(seasonReview, 'goals', 6)
   const tree = Card({ goal: goal('goals', { target: 6 }), metric: 'goals', progress, index: 0 })
   const html = renderToStaticMarkup(tree)
-  assert.match(html, /≥ 16,6 %/)
   const bar = elements(tree).find(element => element.props?.role === 'progressbar')
   assert.match(bar.props['aria-valuetext'], /Au moins 16,6 pour cent/)
   assert.doesNotMatch(html, /16,7/)

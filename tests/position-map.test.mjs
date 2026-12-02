@@ -55,13 +55,14 @@ for (const page of ['src/app/dashboard/page.tsx', 'src/app/profile/[userId]/page
     const { html } = await renderServerPage(page, { statistics, matches, searchParams: { season: '2025-2026', comps: 'CUP' } })
     const map = getMap(html)
     assert.ok(map)
-    assert.match(map, /Saison 2025–26.*Coupe/)
+    if (page.includes('/profile/')) assert.match(map, /Saison 2025–26.*Coupe/)
+    else assert.doesNotMatch(map, /Saison 2025–26.*Coupe/)
     assert.match(map, /Avant-centre \(BU\), 2 matchs · 100\s%/)
     assert.deepEqual([...map.matchAll(/data-position="([^"]+)"/g)].map(match => match[1]), ['BU'])
     assert.match(map, /1 participation sans poste exploitable/)
     assert.match(map, /1 match avec participation inconnue/)
-    assert.ok(html.indexOf('Carte des postes') < html.indexOf('Cumul des buts et des passes décisives'))
-    assert.ok(html.indexOf('Carte des postes') < html.indexOf('</header>'), 'map belongs to top player identity')
+    assert.ok(html.indexOf('Carte des postes') < html.indexOf('<summary>Buts et passes décisives'))
+    if (page.includes('/profile/')) assert.ok(html.indexOf('Carte des postes') < html.indexOf('</header>'))
   })
 }
 

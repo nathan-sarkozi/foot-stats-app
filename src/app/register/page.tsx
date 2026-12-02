@@ -72,7 +72,7 @@ export default function RegisterWizard() {
             {step === 1 && (
               <motion.div key="step1" initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -50 }} transition={reducedMotion ? { duration: 0 } : undefined} className={s.step}>
                 <div>
-                  <h2 className={s.stepTitle}>Comment t&apos;appelles-tu ?</h2>
+                  <h2 className={s.stepTitle}>Ton profil</h2>
                   <p className={s.stepDescription}>Visible sur ton profil public.</p>
                   <div className="mt-6">
                     <label htmlFor="register-display_name" className={ui.label}>Nom affiché</label>

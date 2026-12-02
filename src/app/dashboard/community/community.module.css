@@ -54,3 +54,7 @@
   .footer { flex-wrap: wrap; gap: 10px 15px; }
   .footer > span { display: none; }
 }
+
+.page .hero { display: flex; align-items: center; margin-bottom: 14px; padding: 8px 0 12px; }
+.page .hero h1 { font-size: clamp(24px, 4vw, 34px); margin: 0; letter-spacing: -.035em; }
+.page .playerCard { min-height: 0; padding: 13px 15px; }

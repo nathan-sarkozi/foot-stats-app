@@ -169,3 +169,9 @@
   }
   .hero[data-with-career] .nameBlock h1 { font-size: clamp(30px, 8vw, 35px); }
 }
+
+.season > :where(div) + .sectionHeading { margin-top: 10px; }
+.season :is(.progression, .matchHistory) { margin-top: 14px; padding: 12px 15px; border: 1px solid var(--stadium-line); border-radius: 10px; background: var(--stadium-surface); }
+.season :is(.progression, .matchHistory) > summary { cursor: pointer; font-size: 14px; padding: 6px 0; font-weight: 600; }
+.matchHistory .matchGrid { margin-top: 10px; }
+.season > [role='group'] { margin-block: 10px 12px; }

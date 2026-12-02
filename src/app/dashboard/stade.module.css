@@ -306,3 +306,18 @@
   .matchRow .matchPerformance { grid-column: 3; grid-row: 1; align-self: end; }
   .matchRow .matchFoot { grid-column: 3; grid-row: 2; }
 }
+
+.overviewGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(245px, 325px); align-items: start; gap: 16px; }
+.overviewStats { min-width: 0; }
+.overviewStats > a { display: inline-flex; margin-top: 12px; padding-block: 6px; }
+.overviewSection { margin-top: 16px; }
+.overviewHeading { font-size: 17px; font-weight: 650; margin-bottom: 10px !important; }
+.moreStats { margin-top: 10px; }
+.moreStats > summary { cursor: pointer; min-height: 36px; display: list-item; padding: 8px 0; color: var(--stadium-muted); font-size: 13px; }
+@media (max-width: 850px) { .overviewStats .primaryStats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 650px) {
+  .overviewGrid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .overviewGrid > section:last-child { max-width: none; }
+  .overviewStats .statCard { padding: 10px 12px; }
+  .overviewStats .statValue { font-size: 30px; }
+}

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { matchHistoryFromForm } from '@/utils/matchNavigation'
 import { createClient } from '@/utils/supabase/server'
 import { matchIdSchema, parseMatchFormData, toMatchRpcArgs } from '../../match-form'
 import type { FormState } from '@/utils/formState'
@@ -38,7 +39,7 @@ export async function updateMatch(_previousState: FormState, formData: FormData)
   }
 
   revalidatePath('/', 'layout')
-  redirect('/dashboard')
+  redirect(matchHistoryFromForm(formData))
 }
 
 export async function deleteMatch(_previousState: FormState, formData: FormData): Promise<FormState> {
@@ -70,5 +71,5 @@ export async function deleteMatch(_previousState: FormState, formData: FormData)
   if (!data) return { status: 'error', message: 'Ce match est introuvable ou n’est plus accessible.' }
 
   revalidatePath('/', 'layout')
-  redirect('/dashboard')
+  redirect(matchHistoryFromForm(formData))
 }

@@ -5,6 +5,6 @@ import s from './stadium.module.css'
 export default function FootStatsBrand({ href = '/dashboard' }: { href?: string }) {
   return <Link href={href} className={s.brand} aria-label="FootStats — accueil">
     <FootStatsMark />
-    <span>footstats<span className={s.brandDot}>.</span></span>
+    <span>footstats</span>
   </Link>
 }

@@ -9,10 +9,11 @@ type Position = keyof typeof pitchPositions
 const competitionNames = { LEAGUE: 'Championnat', CUP: 'Coupe', FRIENDLY: 'Amical' }
 const formatShare = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 1 })
 
-export default function PositionMap({ summary, seasonLabel, competitions }: {
+export default function PositionMap({ summary, seasonLabel, competitions, showContext = true }: {
   summary: PositionSummary
   seasonLabel: string
   competitions: readonly Competition[]
+  showContext?: boolean
 }) {
   const titleId = useId()
   const [hovered, setHovered] = useState<Position | null>(null)
@@ -38,7 +39,7 @@ export default function PositionMap({ summary, seasonLabel, competitions }: {
       }}>
       <div className={s.heading}>
         <h2 id={titleId}>Carte des postes</h2>
-        <p>Saison {seasonLabel}{competitions.length > 0 && ` · ${competitions.map(comp => competitionNames[comp]).join(' / ')}`}</p>
+        {showContext && <p>Saison {seasonLabel}{competitions.length > 0 && ` · ${competitions.map(comp => competitionNames[comp]).join(' / ')}`}</p>}
       </div>
       <div className={s.pitch}>
         <svg className={s.lines} aria-hidden="true" viewBox="0 0 360 280" preserveAspectRatio="none" fill="none">

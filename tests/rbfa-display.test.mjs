@@ -246,7 +246,7 @@ test('recent or future historical dates stay unresolved with a timezone warning 
     assert.equal(JSON.stringify(harness.row), before)
     const html = (await widget(data)).html
     assert.match(html, /Synthetic home/)
-    assert.match(html, /Fuseau horaire à confirmer/)
+    assert.match(html, /Horaire à confirmer/)
     assert.match(html, /role="status"/)
     assert.doesNotMatch(html, /Date à déterminer|Prochain match temporairement indisponible/)
   }
@@ -331,8 +331,7 @@ test('the November incident keeps rankings while hiding an old fixture, then dis
   assert.deepEqual(refreshed.rankings, expired.rankings)
   const html = (await widget(refreshed, { teamId: '368465', isDashboard: true, variant: 'stade' })).html
   assert.match(html, /16:00/)
-  assert.match(html, /Fuseau horaire à confirmer/)
-  assert.match(html, /Statut futur non confirmé/)
+  assert.match(html, /Horaire à confirmer/)
   assert.doesNotMatch(html, /PROCHAIN MATCH|non actualisées/)
 })
 
@@ -452,8 +451,8 @@ test('Stade differentiates confirmed, unresolved, stale and unavailable fixtures
     const match = status === 'scheduled' ? upcomingMatch()
       : status === 'unresolved' ? upcomingMatch({ startTime: '2026-10-25T02:30:00' }) : null
     const { html } = await widget({ upcoming: { status, match }, rankings: null }, { teamId: '368465', isDashboard: true, variant: 'stade' })
-    if (status === 'scheduled') { assert.match(html, /PROCHAIN MATCH/); assert.match(html, /15:00/); assert.doesNotMatch(html, /Statut futur non confirmé/) }
-    if (status === 'unresolved') { assert.match(html, /RENCONTRE ANNONCÉE/); assert.match(html, /Fuseau horaire à confirmer/); assert.match(html, /Statut futur non confirmé/); assert.doesNotMatch(html, /PROCHAIN MATCH/) }
+    if (status === 'scheduled') { assert.match(html, /PROCHAIN MATCH/); assert.match(html, /15:00/); assert.doesNotMatch(html, /Horaire à confirmer/) }
+    if (status === 'unresolved') { assert.match(html, /RENCONTRE ANNONCÉE/); assert.match(html, /Horaire à confirmer/); assert.doesNotMatch(html, /PROCHAIN MATCH/) }
     if (status === 'none') assert.match(html, /Aucun match planifié/)
     if (status === 'stale') { assert.match(html, /en cache est passée/); assert.doesNotMatch(html, /Synthetic home/) }
     if (status === 'unavailable') assert.match(html, /Service RBFA temporairement indisponible/)
@@ -477,7 +476,7 @@ test('ranking series is explicit and historical first-round points never masquer
     const result=await widget(data,{teamId:'368465',isDashboard:true,variant})
     assert.match(result.html,/Premier tour fictif/)
     assert.match(result.html,/Classement historique\. Deuxième tour fictif : classement indisponible/)
-    assert.match(result.html,/Fuseau horaire à confirmer/)
+    assert.match(result.html,/Horaire à confirmer/)
     table.series={id:'CHP_131655',name:'Deuxième tour fictif'}
     assert.doesNotMatch((await widget(data,{teamId:'368465',isDashboard:true,variant})).html,/Classement historique/)
     delete table.series;delete table.requestedSeries

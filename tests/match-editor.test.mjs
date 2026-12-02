@@ -1,3 +1,5 @@
+import * as navigationCompetitions from '../src/utils/competitionFilters.ts'
+import { loadUiModule as loadMatchNavigation } from './helpers/load-ui-module.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import React from 'react'
@@ -202,6 +204,7 @@ async function pageHarness({ edit = false, error = null, statistics = stat, user
     'next/link': component(({ children, ...props }) => React.createElement('a', props, children)),
     '../../match-form': matchForm, '@/utils/readErrors': readErrors,
     'next/navigation': { redirect(path) { throw new Error(`REDIRECT:${path}`) }, notFound() { throw new Error('NOT_FOUND') } },
+    '@/utils/matchNavigation': loadMatchNavigation('src/utils/matchNavigation.ts', { './competitionFilters': navigationCompetitions }, { URLSearchParams }),
     '@/utils/supabase/server': { createClient: async () => ({
       auth: { getUser: async () => ({ data: { user } }) },
       from(table) {
@@ -221,7 +224,7 @@ test('creation uses the unchanged action and preserves return navigation and sub
   assert.equal(result.forms[0].action, result.addMatch)
   assert.equal(result.forms[0].variant, 'stade')
   assert.match(result.html, /Enregistrer le match/)
-  assert.match(result.html, /href="\/dashboard"/)
+  assert.match(result.html, /href="\/dashboard\/matches"/)
   assert.doesNotMatch(result.html, /name="match_id"|Supprimer cette rencontre/)
 })
 

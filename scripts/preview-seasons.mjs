@@ -71,17 +71,17 @@ console.log(`Public: http://localhost:${port}/profile/${DEMO_PLAYER_ID}`)
 for (const start of [year, year - 1, year - 2, year - 3, year - 4, 1985]) console.log(`http://localhost:${port}/dashboard?season=${start}-${start + 1}`)
 if (mode === 'records') for (const scenario of ['full', 'empty', 'short', 'unknown']) console.log(`http://localhost:${port}/dashboard/records?demo=${scenario}`)
 if (mode === 'review') {
-  for (const start of [year, year - 1, year - 2, year - 3, year - 4, year - 5, 1985]) console.log(`http://localhost:${port}/dashboard/season-review?season=${start}-${start + 1}`)
-  console.log(`http://localhost:${port}/dashboard/season-review?season=${year}-${year + 1}&compare=${year - 1}-${year}`)
-  console.log(`http://localhost:${port}/dashboard/season-review?season=${year}-${year + 1}&compare=${year - 3}-${year - 2}`)
-  for (const scenario of ['empty', 'short', 'unknown']) console.log(`http://localhost:${port}/dashboard/season-review?season=${year}-${year + 1}&demo=${scenario}`)
+  for (const start of [year, year - 1, year - 2, year - 3, year - 4, year - 5, 1985]) console.log(`http://localhost:${port}/dashboard/compare?season=${start}-${start + 1}`)
+  console.log(`http://localhost:${port}/dashboard/compare?season=${year}-${year + 1}&compare=${year - 1}-${year}`)
+  console.log(`http://localhost:${port}/dashboard/compare?season=${year}-${year + 1}&compare=${year - 3}-${year - 2}`)
+  for (const scenario of ['empty', 'short', 'unknown']) console.log(`http://localhost:${port}/dashboard/compare?season=${year}-${year + 1}&demo=${scenario}`)
 }
 if (mode === 'goals') {
   for (const start of [year, year - 1, year - 2, year - 3, year - 5, year - 6]) console.log(`http://localhost:${port}/dashboard/goals?season=${start}-${start + 1}`)
   for (const scenario of ['empty', 'short', 'unknown']) console.log(`http://localhost:${port}/dashboard/goals?season=${year}-${year + 1}&demo=${scenario}`)
 }
 if (mode === 'navigation') {
-  for (const page of ['dashboard', 'dashboard/records', 'dashboard/season-review', 'dashboard/goals', 'dashboard/career', 'dashboard/community', 'dashboard/settings', 'dashboard/add-match']) console.log(`http://localhost:${port}/${page}`)
+  for (const page of ['dashboard', 'dashboard/records', 'dashboard/compare', 'dashboard/matches', 'dashboard/goals', 'dashboard/career', 'dashboard/community', 'dashboard/settings', 'dashboard/add-match']) console.log(`http://localhost:${port}/${page}`)
   console.log(`Anonymous public: http://localhost:${port}/profile/${DEMO_PLAYER_ID}?visitor=anonymous`)
   console.log(`Return to fictional player: http://localhost:${port}/dashboard?visitor=player`)
 }

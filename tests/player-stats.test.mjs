@@ -158,7 +158,8 @@ test('nullable scores preserve statistical totals while both presentations ident
       for (const page of ['src/app/dashboard/page.tsx', 'src/app/profile/[userId]/page.tsx']) {
         const { html, cards } = await renderServerPage(page, { statistics: rows })
         assert.equal(cards.find(card => card.title === 'Victoires').value, teamScore === null || opponentScore === null ? '—' : `${isWin ? 100 : 0}%`, `${page}: ${label}`)
-        assert.ok(html.includes(`data-outcome="${teamScore === null || opponentScore === null ? 'unknown' : isWin ? 'win' : isLoss ? 'loss' : 'draw'}"`), `${page}: ${label}`)
+        const matchMarkup = page.includes('/profile/') ? html : (await renderServerPage('src/app/dashboard/matches/page.tsx', { statistics: rows })).html
+        assert.ok(matchMarkup.includes(`data-outcome="${teamScore === null || opponentScore === null ? 'unknown' : isWin ? 'win' : isLoss ? 'loss' : 'draw'}"`), `${page}: ${label}`)
       }
     }
   }
@@ -207,7 +208,7 @@ for (const page of ['src/app/dashboard/page.tsx', 'src/app/profile/[userId]/page
       const label = assists === 1 ? 'passe décisive' : 'passes décisives'
       assert.equal(cards.find(card => card.title === 'Passes décisives').value, assists)
       assert.equal(cards.find(card => card.title === 'Buts + passes décisives').subtitle, `1 but | ${assists} ${label}`)
-      assert.match(html, /Cumul des buts et des passes décisives/)
+      assert.match(html, /<summary>Buts et passes décisives<\/summary>/)
       if (page.includes('/profile/') && assists > 0) assert.ok(html.replace(/<[^>]*>/g, '').includes(`${assists} ${label}`))
       assert.doesNotMatch(html, /Total Passes/)
     }
@@ -235,9 +236,10 @@ for (const page of ['src/app/dashboard/page.tsx', 'src/app/profile/[userId]/page
   })
 
   test(`${page}: a bench-only history shows the match and its cards`, async () => {
-    const { html, cards } = await renderServerPage(page, {
-      statistics: [statistic('bench', { has_played: false, yellow_cards: 1, red_cards: 1 })],
-    })
+    const options = { statistics: [statistic('bench', { has_played: false, yellow_cards: 1, red_cards: 1 })] }
+    const original = await renderServerPage(page, options)
+    const { cards } = original
+    const { html } = page.includes('/profile/') ? original : await renderServerPage('src/app/dashboard/matches/page.tsx', options)
     assert.equal(cards.find(c => c.title === 'Matchs joués').value, 0)
     assert.equal(cards.find(c => c.title === 'Discipline').value, 2)
     assert.match(html, /Synthetic opponent bench/)
@@ -263,12 +265,15 @@ for (const page of ['src/app/dashboard/page.tsx', 'src/app/profile/[userId]/page
   })
 
   test(`${page}: nullable legacy statistics stay unknown without hiding the match`, async () => {
-    const { html, cards } = await renderServerPage(page, {
+    const options = {
       statistics: [statistic('legacy', {
         goals: null, assists: null, minutes_played: null,
         yellow_cards: null, red_cards: null, is_motm: null,
       })],
-    })
+    }
+    const original = await renderServerPage(page, options)
+    const { cards } = original
+    const { html } = page.includes('/profile/') ? original : await renderServerPage('src/app/dashboard/matches/page.tsx', options)
     assert.equal(cards.find(c => c.title === 'Buts').value, '—')
     assert.equal(cards.find(c => c.title === 'Discipline').value, '—')
     assert.match(html, /Synthetic opponent legacy/)
@@ -279,7 +284,7 @@ for (const page of ['src/app/dashboard/page.tsx', 'src/app/profile/[userId]/page
 }
 
 test('dashboard competition selection filters discipline as well as performances', async () => {
-  const { html, cards, charts } = await renderServerPage('src/app/dashboard/page.tsx', {
+  const { cards, charts } = await renderServerPage('src/app/dashboard/page.tsx', {
     searchParams: { comps: 'CUP' },
     statistics: [
       statistic('league', { goals: 8, yellow_cards: 1 }),
@@ -289,6 +294,5 @@ test('dashboard competition selection filters discipline as well as performances
   assert.equal(cards.find(c => c.title === 'Discipline').value, 1)
   assert.equal(cards.find(c => c.title === 'Matchs joués').value, 0)
   assert.equal(charts[0].length, 1)
-  assert.match(html, /Synthetic opponent cup/)
-  assert.doesNotMatch(html, /Synthetic opponent league/)
+  assert.equal(charts[0][0].opponent, 'Synthetic opponent cup')
 })

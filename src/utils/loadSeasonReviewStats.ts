@@ -14,7 +14,7 @@ export async function loadSeasonReviewStats(client: SupabaseClient<Database>, pl
       .order('id').range(offset, offset + 999)
     if (error || !data) {
       console.error('Season review statistics read failed', { code: error?.code ?? 'NO_DATA' })
-      throw new Error('Impossible de charger le bilan de ta saison. Réessaie dans quelques instants.')
+      throw new Error('Impossible de charger les statistiques de ta saison. Réessaie dans quelques instants.')
     }
     statistics.push(...data)
     if (data.length < 1000) return statistics

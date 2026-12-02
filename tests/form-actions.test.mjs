@@ -1,3 +1,5 @@
+import * as navigationCompetitions from '../src/utils/competitionFilters.ts'
+import { loadUiModule as loadMatchNavigation } from './helpers/load-ui-module.mjs'
 import assert from 'node:assert/strict'
 import { cssModuleMock } from './helpers/load-ui-module.mjs'
 import { readFileSync } from 'node:fs'
@@ -113,6 +115,7 @@ function actions(options = {}) {
     },
   }
   const mocks = {
+    '@/utils/matchNavigation': loadMatchNavigation('src/utils/matchNavigation.ts', { './competitionFilters': navigationCompetitions }, { URLSearchParams }),
     '@/utils/supabase/server': { createClient: async () => client },
     '@/utils/profile-form': profileForm,
     '@/utils/avatar': avatar,
@@ -199,7 +202,7 @@ test('creation keeps bench sanctions while passing only validated atomic-write f
   const harness = actions()
   await assert.rejects(harness.addMatch(EMPTY_FORM_STATE, matchData({
     has_played: null, yellow_cards: '2', red_cards: '1', player_id: 'forged-owner', stat_id: 'forged-stat',
-  })), { message: 'REDIRECT:/dashboard' })
+  })), { message: 'REDIRECT:/dashboard/matches' })
   const { name, payload } = harness.calls.rpc[0]
   assert.equal(name, 'save_match_with_statistics')
   assert.equal(payload.p_has_played, false)
@@ -209,14 +212,14 @@ test('creation keeps bench sanctions while passing only validated atomic-write f
   assert.equal(payload.p_yellow_cards, 2)
   assert.equal(payload.p_red_cards, 1)
   for (const field of ['p_match_id', 'p_player_id', 'stat_id']) assert.equal(field in payload, false)
-  expectRedirect(harness.calls, '/dashboard')
+  expectRedirect(harness.calls, '/dashboard/matches')
 })
 
 test('creation and editing normalize two yellows to a single expulsion, including non-participants', async () => {
   for (const name of ['addMatch', 'updateMatch']) {
     for (const participation of ['true', null]) {
       const harness = actions()
-      await assert.rejects(harness[name](EMPTY_FORM_STATE, matchData({ has_played: participation, yellow_cards: '2', red_cards: '0' })), { message: 'REDIRECT:/dashboard' })
+      await assert.rejects(harness[name](EMPTY_FORM_STATE, matchData({ has_played: participation, yellow_cards: '2', red_cards: '0' })), { message: 'REDIRECT:/dashboard/matches' })
       const payload = harness.calls.rpc[0].payload
       assert.equal(payload.p_yellow_cards, 2)
       assert.equal(payload.p_red_cards, 1)
@@ -224,7 +227,7 @@ test('creation and editing normalize two yellows to a single expulsion, includin
         assert.equal(payload.p_has_played, false)
         for (const field of ['p_minutes_played', 'p_goals', 'p_assists']) assert.equal(payload[field], 0)
       }
-      expectRedirect(harness.calls, '/dashboard')
+      expectRedirect(harness.calls, '/dashboard/matches')
     }
   }
 })
@@ -258,10 +261,10 @@ test('blank historical values block editing before RPC instead of becoming zero 
 
 test('editing sends its own match ID to the same RPC and redirects only on a matching result', async () => {
   const harness = actions()
-  await assert.rejects(harness.updateMatch(EMPTY_FORM_STATE, matchData()), { message: 'REDIRECT:/dashboard' })
+  await assert.rejects(harness.updateMatch(EMPTY_FORM_STATE, matchData()), { message: 'REDIRECT:/dashboard/matches' })
   assert.equal(harness.calls.rpc[0].payload.p_match_id, matchId)
   assert.equal('p_player_id' in harness.calls.rpc[0].payload, false)
-  expectRedirect(harness.calls, '/dashboard')
+  expectRedirect(harness.calls, '/dashboard/matches')
   const mismatch = actions({ rpcData: otherMatchId })
   expectError(await mismatch.updateMatch(EMPTY_FORM_STATE, matchData()), mismatch.calls)
 })
@@ -275,14 +278,14 @@ test('deletion distinguishes denied, missing and successfully deleted matches wi
     ])
   }
   const harness = actions()
-  await assert.rejects(harness.deleteMatch(EMPTY_FORM_STATE, matchData()), { message: 'REDIRECT:/dashboard' })
+  await assert.rejects(harness.deleteMatch(EMPTY_FORM_STATE, matchData()), { message: 'REDIRECT:/dashboard/matches' })
   const query = harness.calls.queries[0]
   assert.equal(query.table, 'matches')
   assert.equal(query.operation, 'delete')
   assert.equal(query.select, 'id')
   assert.deepEqual(query.filters, [{ name: 'id', value: matchId }, { name: 'player_id', value: playerId }])
   assert.equal(harness.calls.queries.length, 1)
-  expectRedirect(harness.calls, '/dashboard')
+  expectRedirect(harness.calls, '/dashboard/matches')
 })
 
 test('profile validation rejects invalid values before any database access', async () => {
@@ -463,6 +466,7 @@ function matchPage(options = {}) {
     },
   }
   const { default: page } = loadModule('src/app/dashboard/edit-match/[id]/page.tsx', {
+    '@/utils/matchNavigation': loadMatchNavigation('src/utils/matchNavigation.ts', { './competitionFilters': navigationCompetitions }, { URLSearchParams }),
     '@/utils/supabase/server': { createClient: async () => client },
     'next/navigation': {
       redirect(path) { throw new Error(`REDIRECT:${path}`) },
@@ -521,4 +525,12 @@ test('page error feedback stays generic and retry invokes the Next refetch callb
   const button = tree.props.children.find(child => child.type === 'button')
   button.props.onClick()
   assert.equal(retries, 1)
+})
+
+test('match write redirects preserve validated season, competition and page in the private history', async () => {
+  const harness = actions()
+  const data = matchData({ match_history: 'season=2026-2027&comps=CUP&page=2&next=https%3A%2F%2Fexample.invalid' })
+  await assert.rejects(harness.addMatch(EMPTY_FORM_STATE, data), {
+    message: 'REDIRECT:/dashboard/matches?season=2026-2027&comps=CUP&page=2',
+  })
 })

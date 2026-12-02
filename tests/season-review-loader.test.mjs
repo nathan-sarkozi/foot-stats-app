@@ -95,12 +95,12 @@ test('database errors and missing responses never become a falsely empty or part
       { data: null, error: null },
     ]) {
       const fixture = clientFixture([], { 0: response })
-      await assert.rejects(loadSeasonReviewStats(fixture.client, owner, season), /Impossible de charger le bilan de ta saison/)
+      await assert.rejects(loadSeasonReviewStats(fixture.client, owner, season), /Impossible de charger les statistiques de ta saison/)
     }
     const fixture = clientFixture(Array.from({ length: 1000 }, (_, index) => row(String(index))), {
       1000: { data: null, error: { code: 'SYNTHETIC_LATER_FAILURE', details: 'PRIVATE_ERROR_CONTENT' } },
     })
-    await assert.rejects(loadSeasonReviewStats(fixture.client, owner, season), /Impossible de charger le bilan de ta saison/)
+    await assert.rejects(loadSeasonReviewStats(fixture.client, owner, season), /Impossible de charger les statistiques de ta saison/)
     assert.deepEqual(logs.map(entry => entry[1]), [{ code: 'SYNTHETIC_DENIED' }, { code: 'NO_DATA' }, { code: 'SYNTHETIC_LATER_FAILURE' }])
     assert.ok(!JSON.stringify(logs).includes('PRIVATE_ERROR_CONTENT'))
     assert.ok(!JSON.stringify(logs).includes(owner))

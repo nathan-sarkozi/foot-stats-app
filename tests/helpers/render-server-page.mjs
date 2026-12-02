@@ -11,6 +11,7 @@ import * as competitionFilters from '../../src/utils/competitionFilters.ts'
 import * as seasonPresentation from '../../src/utils/seasonPresentation.ts'
 import * as positionMap from '../../src/utils/positionMap.ts'
 import * as publicCareer from '../../src/utils/publicCareer.ts'
+import { loadSeasonReviewStats } from '../../src/utils/loadSeasonReviewStats.ts'
 import { loadSeasonContext } from '../../src/utils/loadSeasonContext.ts'
 
 const require = createRequire(import.meta.url)
@@ -41,7 +42,7 @@ export async function renderServerPage(relativePath, options = {}) {
             error: visitor ? options.visitorProfileError ?? null : options.profileError ?? null,
           }
         }
-        if (table === 'statistics') return { data: options.statistics ?? [], error: options.statisticsError ?? null }
+        if (table === 'statistics') return { data: (options.statistics ?? []).slice(...(query.range ?? [0])), error: options.statisticsError ?? null }
         if (table === 'matches') return { data: (options.matches ?? (options.statistics ?? []).map(stat => stat.matches)).slice(...(query.range ?? [0])), error: options.matchesError ?? null }
         if (table === 'career_entries') return { data: (options.careerEntries ?? []).slice(...(query.range ?? [0])), error: options.careerError ?? null }
         throw new Error(`Unexpected mocked table: ${table}`)
@@ -52,6 +53,7 @@ export async function renderServerPage(relativePath, options = {}) {
         gte(...args) { query.filters.push({ method: 'gte', args }); return builder },
         lt(...args) { query.filters.push({ method: 'lt', args }); return builder },
         order(...args) { query.filters.push({ method: 'order', args }); return builder },
+        limit(count) { query.range = [0, count]; return builder },
         range(start, end) { query.range = [start, end + 1]; return builder },
         returns() { return builder },
         single() { return Promise.resolve(result()) },
@@ -74,6 +76,8 @@ export async function renderServerPage(relativePath, options = {}) {
     '@/utils/competitionFilters': competitionFilters,
     '@/utils/seasonNavigation': loadUiModule('src/utils/seasonNavigation.ts', { './competitionFilters': competitionFilters }),
     '@/utils/loadSeasonContext': { loadSeasonContext },
+    '@/utils/loadSeasonReviewStats': { loadSeasonReviewStats },
+    '@/utils/matchNavigation': loadUiModule('src/utils/matchNavigation.ts', { './competitionFilters': competitionFilters }, { URLSearchParams }),
     '@/utils/seasonPresentation': seasonPresentation,
     '@/utils/positionMap': positionMap,
     '@/utils/publicCareer': publicCareer,

@@ -89,3 +89,12 @@
 @media (max-width: 950px) { .hero { gap: 22px; grid-template-columns: 1.6fr 1fr; } .matchGrid { gap: 12px; } .matchCard { padding: 19px; } .context { align-items: start; flex-direction: column; gap: 10px; } .sectionHeading { align-items: start; } }
 @media (max-width: 700px) { .hero { grid-template-columns: 1fr; padding-top: 4px; } .heroArt { display: none; } .heroCopy h1 { font-size: 54px; letter-spacing: -2.4px; } .scope { gap: 10px 15px; } .scope span + span::before { display: none; } .chapters { justify-content: space-between; gap: 8px; } .chapters a { gap: 6px; } .chapters a > span { font-size: 11px; } .matchGrid, .streakGrid { grid-template-columns: 1fr; } .matchCard h3 { min-height: auto; } .matchCard { padding: 24px; } .result strong { font-size: 78px; } .sectionHeading { display: block; } .sectionHeading > p { text-align: left; max-width: none; margin-top: 12px; } .seasonRow { grid-template-columns: 1fr auto; gap: 17px; padding-inline: 0; } .seasonContext { grid-column: 1 / -1; text-align: left; padding-top: 0; } .seasonValue { text-align: right; } }
 @media (max-width: 390px) { .heroCopy h1 { font-size: 46px; letter-spacing: -1.9px; } .heroCopy > p { font-size: 13px; } .streakCard, .matchCard { padding: 20px; } .streakTop { gap: 12px; } .streakTop h3 { font-size: 16px; } .streakTop .eyebrow { font-size: 8px; letter-spacing: 1px; } .streakValue strong { font-size: 44px; } .streakValue > span { font-size: 9px; } .chapters a { font-size: 9px; } .chapters a > span { font-size: 10px; } .empty { padding: 30px 20px; } }
+
+.page .chapter { margin-top: 20px; }
+.page .sectionHeading { margin-bottom: 12px; }
+.page :is(.matchCard, .streakCard) { padding: 14px; }
+.page .result strong, .page .streakValue strong { font-size: clamp(32px, 5vw, 48px); }
+.page .matchCard h3 { min-height: 0; margin-top: 0; }
+.page .streakTop h3 { margin-top: 0; }
+.page .seasonRow { padding-block: 12px; }
+.page .empty { padding: 18px; }

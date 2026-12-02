@@ -109,7 +109,7 @@ export default async function TeamWidget({ teamId, isDashboard = false, variant 
           <div className="mt-8 relative z-10 bg-black/20 rounded-2xl p-4 backdrop-blur-sm border border-white/5 flex items-center justify-center flex-col">
             <span className="text-sm font-bold text-indigo-100 capitalize">{matchDate}</span>
             <span className="text-2xl font-black tracking-tight">{matchTime}</span>
-            {upcoming.status === 'unresolved' && <span className="mt-1 text-xs text-indigo-100" role="status">{kickoff?.warning ?? 'Horaire non renseigné.'} Statut futur non confirmé.</span>}
+            {upcoming.status === 'unresolved' && <span className="mt-1 text-xs text-indigo-100" role="status">Horaire à confirmer</span>}
           </div>
         )}
       </div>
@@ -188,7 +188,7 @@ export default async function TeamWidget({ teamId, isDashboard = false, variant 
 // both variants. Public profiles retain the original default rendering above.
 function StadeTeamWidget({ teamId, data, isDashboard = false }: { teamId?: string; data?: TeamRbfaData; isDashboard?: boolean }) {
   if (!teamId || !data) return <div className={`${s.panel} ${s.connectTeam}`}>
-    <div><span className={s.eyebrow}>TON CLUB, DANS TON ESPACE</span><h3>Connecte ton équipe RBFA.</h3><p>Retrouve le classement et les informations de rencontre disponibles dans le cache RBFA.</p></div>
+    <h3>Aucune équipe liée</h3>
     <Link href="/dashboard/settings" className={s.primaryButton}>Lier mon équipe <span aria-hidden="true">↗</span></Link>
   </div>
 
@@ -212,14 +212,14 @@ function StadeTeamWidget({ teamId, data, isDashboard = false }: { teamId?: strin
           <strong>{team.name}</strong>
         </div>)}<span className={s.fixtureVs} aria-hidden="true">VS</span></div>
         <div className={s.kickoff}><span>{kickoff?.date ?? 'Date à déterminer'}</span><strong>{kickoff?.time ?? '—'}</strong>
-          {unresolved && <p className={s.warning} role="status">{kickoff?.warning ?? 'Horaire non renseigné.'} Statut futur non confirmé.</p>}
+          {unresolved && <p className={s.warning} role="status">Horaire à confirmer</p>}
         </div>
       </> : <p className={s.rbfaState} role="status">{fixtureMessage}</p>}
       {notice && <p className={s.warning} role="status">{notice}</p>}
-      <span className={s.cacheNote}>Informations issues du cache · Source : RBFA Datalake</span>
+
     </section>
     <section className={`${s.panel} ${s.rankingsPanel}`} aria-labelledby="dashboard-ranking-title">
-      <div className={s.panelTitle}><div><span className={s.eyebrow}>LE COLLECTIF, MATCH APRÈS MATCH</span><h3 id="dashboard-ranking-title">Classement général</h3></div>{ownTeam && <span className={s.rankNumber}>{ownTeam.position ?? '—'}<small>POSITION</small></span>}</div>
+      <div className={s.panelTitle}><h3 id="dashboard-ranking-title">Classement</h3>{ownTeam && <span className={s.rankNumber}>{ownTeam.position ?? '—'}<small>POSITION</small></span>}</div>
       <RankingContext rankings={rankings} />
       {ownTeam && <div className={s.teamSummary}><strong>{ownTeam.name}</strong><span><b>{ownTeam.points ?? '—'}</b> points · <b>{ownTeam.matchesPlayed ?? '—'}</b> matchs joués</span></div>}
       {rankings ? <details className={s.rankingDetails}>
@@ -232,7 +232,7 @@ function StadeTeamWidget({ teamId, data, isDashboard = false }: { teamId?: strin
         </div>
       </details> : <p className={s.rbfaState}>Classement non disponible actuellement.</p>}
       {upcoming.status === 'unavailable' && !rankings && <p className={s.warning} role="status">Service RBFA temporairement indisponible.</p>}
-      <p className={s.cacheNote}>Toutes les équipes du classement restent accessibles dans le tableau.</p>
+
     </section>
   </div>
 }

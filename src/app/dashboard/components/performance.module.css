@@ -1,0 +1,27 @@
+.page { composes: page from '../../../components/stadium.module.css'; min-width: 0; min-height: 65vh; }
+.page :where(h1, h2, p) { margin: 0; }
+.heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.heading h1 { font-size: clamp(24px, 3vw, 34px); font-weight: 650; letter-spacing: -.035em; }
+.scope { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 16px; margin-bottom: 14px; }
+.notice { color: var(--stadium-muted); font-size: 12px; line-height: 1.5; margin-block: 8px !important; }
+.link { color: var(--stadium-accent); font-size: 13px; font-weight: 600; text-decoration: none; }
+.link:hover { text-decoration: underline; }
+.panel { min-width: 0; border: 1px solid var(--stadium-line); border-radius: 10px; padding: 14px 16px; background: var(--stadium-surface); }
+.panel summary { cursor: pointer; font-size: 14px; font-weight: 600; padding-block: 6px; }
+.pager { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px 16px; margin-top: 16px; }
+.pager > * { min-height: 40px; display: inline-flex; align-items: center; }
+.compareSelectors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 640px; margin-bottom: 12px; }
+.compareSelectors label { display: grid; gap: 5px; font-size: 12px; color: var(--stadium-muted); }
+.compareSelectors select { width: 100%; color-scheme: dark; border: 1px solid var(--stadium-line); border-radius: 7px; padding: 9px 6px; background: var(--stadium-surface); color: var(--stadium-text); font-size: 14px; }
+.compareTable { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.compareTable th, .compareTable td { text-align: right; padding: 11px 8px; border-bottom: 1px solid var(--stadium-line); overflow-wrap: anywhere; }
+.compareTable th:first-child { text-align: left; width: 37%; }
+.compareTable thead th { color: var(--stadium-muted); vertical-align: top; font-size: 12px; }
+.compareTable tbody th { font-weight: 550; }
+.compareTable small { display: block; color: var(--stadium-muted); }
+.delta { color: var(--stadium-accent); font-weight: 600; }
+@media (max-width: 450px) {
+  .scope { gap: 8px; align-items: stretch; }
+  .compareTable th, .compareTable td { font-size: 11px; padding: 9px 3px; }
+  .panel { padding: 11px; }
+}

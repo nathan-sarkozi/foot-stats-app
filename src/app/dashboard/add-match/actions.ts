@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { matchHistoryFromForm } from '@/utils/matchNavigation'
 import { createClient } from '@/utils/supabase/server'
 import { matchIdSchema, parseMatchFormData, toMatchRpcArgs } from '../match-form'
 import type { FormState } from '@/utils/formState'
@@ -34,5 +35,5 @@ export async function addMatch(_previousState: FormState, formData: FormData): P
   }
 
   revalidatePath('/', 'layout')
-  redirect('/dashboard')
+  redirect(matchHistoryFromForm(formData))
 }

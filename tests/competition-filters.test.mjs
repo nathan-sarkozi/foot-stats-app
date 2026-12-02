@@ -126,7 +126,7 @@ const statistic = (id, competition, values = {}) => ({
   },
 })
 
-test('dashboard repeated and historical filters produce identical cards, charts and history', async () => {
+test('dashboard repeated and historical filters produce identical cards and charts', async () => {
   const options = { statistics: [
     statistic('league', 'LEAGUE', { goals: 2 }),
     statistic('cup', 'CUP', { has_played: false, yellow_cards: 1 }),
@@ -143,7 +143,7 @@ test('dashboard repeated and historical filters produce identical cards, charts 
   assert.equal(repeated.html, historical.html)
   assert.equal(repeated.cards.find(card => card.title === 'Matchs joués').value, 1)
   assert.equal(repeated.cards.find(card => card.title === 'Discipline').value, 1)
-  assert.match(repeated.html, /Synthetic opponent cup/)
+  assert.equal(repeated.charts[0][1].opponent, 'Synthetic opponent cup')
   assert.doesNotMatch(repeated.html, /Synthetic opponent friendly/)
 })
 
@@ -158,7 +158,7 @@ test('dashboard reconciles unavailable competition URLs explicitly for the selec
     searchParams: { comps: ['UNKNOWN', 'INVALID'] }, statistics: [statistic('cup', 'CUP')],
   })
   assert.equal(cards.find(card => card.title === 'Matchs joués').value, 1)
-  assert.match(html, /compétitions demandées ne sont pas disponibles/)
+  assert.match(html, /Filtre indisponible/)
 })
 
 

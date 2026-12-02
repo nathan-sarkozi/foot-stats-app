@@ -99,7 +99,7 @@ async function privatePage(path, options = {}) {
   }).default
   const Delete = loadUiModule('src/app/dashboard/career/components/DeleteCareerButton.tsx', { '../actions': actions, '@/utils/formState': { EMPTY_FORM_STATE }, '@/components/ActionForm': { FormFeedback: Feedback } }).default
   const Page = loadUiModule(path, {
-    ...next, './actions': actions, '@/components/ActionForm': component(TransportForm), '@/app/dashboard/components/SubmitButton': component(Button),
+    ...next, '@/utils/getClubLogo': { getClubLogo: () => null }, './actions': actions, '@/components/ActionForm': component(TransportForm), '@/app/dashboard/components/SubmitButton': component(Button),
     '@/components/AvatarInput': component(Avatar), '@/utils/avatar': avatar, '@/data/belgian_clubs.json': component([]),
     './components/CareerForm': component(CareerForm), '../../components/CareerForm': component(CareerForm), './components/DeleteCareerButton': component(Delete), '../../career-form': careerHelper,
     'next/navigation': { redirect(url) { throw new Error(`REDIRECT:${url}`) }, notFound() { throw new Error('NOT_FOUND') } },

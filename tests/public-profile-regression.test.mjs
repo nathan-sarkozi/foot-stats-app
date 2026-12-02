@@ -62,7 +62,7 @@ test('historical season and manual career survive without a players identity and
 test('a valid profile with no match displays an honest empty state rather than invented statistics', async t => {
   const f = await fixture(t), result = await f.render(empty)
   assert.ok(result.cards.every(card => card.value === '—'))
-  assert.match(result.html, /Aucun match enregistré dans FootStats pour cette sélection/)
+  assert.match(result.html, /Aucun match enregistré pour cette sélection/)
   assert.deepEqual(result.charts, [[]])
 })
 
